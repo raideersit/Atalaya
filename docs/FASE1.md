@@ -1,6 +1,6 @@
 # Fase 1 — Esqueleto y banco de medición
 
-**Estado: Slint medido en Fedora y dentro del presupuesto. CI en verde en Ubuntu y Windows. Pendiente: medir en Windows 10 y comparar con Tauri.**
+**Estado: completada. Slint medido en Fedora y Windows 10, dentro del presupuesto en ambos; CI en verde en Ubuntu y Windows. Pendiente no bloqueante: comparar con Tauri.**
 
 ## Qué hay
 - `Cargo.toml`: workspace con perfil `release` orientado a tamaño (`opt-level = "s"`, LTO, `panic = "abort"`).
@@ -34,6 +34,6 @@ Es una ventana con una etiqueta, no el panel real: sirve para confirmar que el s
 
 ## Pendiente
 1. Medir Tauri para comparar (requiere `webkit2gtk4.1-devel` y herramientas de Tauri; no instalado). No bloquea: Slint ya cumple el criterio.
-2. ~~Verificar en Windows 10~~ Hecho (60 s, Windows 10 en español, 8 núcleos): CPU 0,03 % de un núcleo, RAM 8,7 MB (private working set), dentro del presupuesto. `measure.ps1` corregido para leer la RAM por WMI y PID (el contador `Get-Counter` en inglés devolvía 0 en Windows en español). Falta medir escrituras a disco con Process Monitor y una pasada de 5 min.
+2. ~~Verificar en Windows 10~~ Hecho (299 s, 197 muestras, Windows 10 en español, 8 núcleos): CPU 0,02 % de un núcleo, RAM 8,5 MB promedio y 8,7 MB máximo (private working set), 0 bytes escritos a disco (contador `WriteTransferCount`, ahora integrado en `measure.ps1`). Todo dentro del presupuesto. El script se corrigió para leer la RAM por WMI y PID (el contador `Get-Counter` en inglés devolvía 0 en Windows en español).
 3. Comprobar si KDE/Wayland avisa cuando la ventana se minimiza (riesgo R1).
 4. Instalar `sysstat` y `perf` en Fedora si se quiere contrastar `atalaya-bench` con `pidstat`.
