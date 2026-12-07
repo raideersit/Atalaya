@@ -68,11 +68,14 @@ Si una fase falla dos veces seguidas, avísame y sugiere subir un nivel de model
 - **CI:** GitHub Actions compila y corre los tests en Windows y en Linux en cada push. El instalador de Windows se genera en un runner de Windows, no por compilación cruzada desde Linux.
 - **Repo:** se sube a GitHub para clonarlo igual en ambos sistemas. Este `CLAUDE.md` vive en la raíz para que cada sesión parta con las mismas reglas.
 - **Documentos de fase:** el resultado de la Fase 0 se guarda en `docs/ARQUITECTURA.md`. Las fases siguientes agregan sus informes en `docs/`.
+- **Stack (Fase 0):** Rust + Slint con renderizador por software, en lugar de Tauri. Motivo: con WebKitGTK, Tauri se estima en 95–175 MB en Fedora, por encima del límite de 80 MB; Slint se estima en 12–30 MB en un solo proceso. El backend sigue en Rust (`nvml-wrapper`, lectura directa de `/proc` y sysfs en Linux). Detalle en `docs/ARQUITECTURA.md`.
+- **Salvaguarda del stack:** la primera tarea de la Fase 1 es medir una ventana mínima de Slint y otra de Tauri en Fedora y Windows. Si la de Slint pasa de 40 MB o de 0,3 % de un núcleo, se revisa la decisión antes de seguir.
+- **Cómo se mide el presupuesto:** CPU en % de **un núcleo** (convención de `pidstat`; más estricto que el Administrador de tareas), promedio de 5 min. RAM como suma de todos los procesos de la app: PSS en Linux, *private working set* en Windows.
 
 ## RIESGOS YA IDENTIFICADOS
 - En Linux, Tauri usa WebKitGTK. Su proceso web suele pesar más que WebView2 en Windows y puede acercarse al límite de 80 MB de RAM o pasarlo. La Fase 0 debe estimarlo y compararlo con alternativas.
 
 ## ESTADO ACTUAL
-- **Fase en curso:** Fase 0. Aún no empieza.
-- **Punto (a) de la Fase 0 ya respondido:** se ejecuta con Opus 5.5, effort high. No volver a preguntarlo para esta fase.
+- **Fase 0 completada y confirmada** (2026-12-06). Entrega en `docs/ARQUITECTURA.md`.
+- **Fase en curso:** Fase 1 – Esqueleto y banco de medición. Se ejecuta con Sonnet 5.5, effort medium (punto (a) ya respondido). Avance y pendientes en `docs/FASE1.md`: Slint medido en Fedora (0,09 % de un núcleo, 10,2 MB PSS, 0 escrituras; dentro del presupuesto). Falta verificar Windows 10 y la CI en GitHub.
 - Al terminar cada fase, actualiza esta sección con la fase completada y la siguiente.
