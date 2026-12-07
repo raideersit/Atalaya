@@ -1,6 +1,6 @@
 # Fase 2 — Métricas base (CPU, RAM, disco, red) con muestreo adaptativo
 
-**Estado: implementada y medida en Windows 10, dentro del presupuesto. Pendiente: medir en Fedora (el código de Linux compila y pasa clippy, y sus parsers tienen tests, pero no se ha ejecutado contra un `/proc` real).**
+**Estado: implementada y medida en Windows 10 y en Fedora, dentro del presupuesto en ambos.**
 
 ## Qué hay
 - `crates/core` (sin código de SO):
@@ -40,7 +40,23 @@ Una primera medición de compacto de solo 119 s dio 0,34 %: es ruido de una vent
 
 Para comparar, la ventana mínima de la Fase 1 daba 0,02 % y 8,5 MB: el recolector con las cinco fuentes y el historial cuesta unos 5 MB y menos de 0,15 % de un núcleo.
 
+## Verificado en Fedora (AMD Ryzen 3 4300U, 4 núcleos, 7,3 GB, KDE Wayland)
+- `cargo test --workspace`: 41 tests pasan (5 `bench`, 27 `core`, 9 `sensors`).
+- `cargo run -p atalaya-sensors --example probe`: las 5 fuentes (CPU, núcleos, RAM, disco, red) quedan disponibles y entregan valores.
+- RAM 4324 MB usados de 7283 frente a 4318 de 7282 que da `free -m` en el mismo momento; el swap difiere porque cambia entre lecturas.
+- Filtros: de `/sys/block` se elige solo `nvme0n1` (se descarta `zram0`) y de `/sys/class/net` solo `wlo1` (se descarta `lo`).
+- `scaling_cur_freq` se lee sin root (uid 1000).
+
+### Consumo medido (release, `atalaya-bench`, árbol de 1 proceso)
+
+| Modo | CPU (% de un núcleo) | RAM (PSS) | Escrituras a disco | Presupuesto |
+|---|---|---|---|---|
+| Visible, 301 s | 0,20 % (0,05 % estilo Administrador de tareas) | 11,4 MB (máx. 11,5) | 0 bytes | < 2 % / < 80 MB / 0 |
+| Compacto, 301 s | 0,06 % | 11,3 MB (máx. 11,4) | 0 bytes | < 1 % / < 80 MB / 0 |
+| Segundo plano, 120 s | 0,03 % | 11,4 MB (máx. 11,4) | 0 bytes | mínimo |
+
+La duración medida coincide con la nominal, así que no hubo suspensión durante las pruebas. La ventana mínima de la Fase 1 daba 0,09 % y 10,2 MB en Fedora: el recolector con las cinco fuentes cuesta poco más de 1 MB y unos 0,1 % de un núcleo.
+
 ## Pendiente
-1. Medir en Fedora: `cargo run -p atalaya-sensors --example probe` y `scripts/measure.sh target/release/atalaya 300` en modo visible, compacto y segundo plano. Hasta entonces el adaptador de Linux no está verificado contra un `/proc` real.
-2. Comprobar en Fedora que `scaling_cur_freq` es legible sin root y que el filtro de discos e interfaces elige los correctos (`/sys/block`, `/sys/class/net/*/device`).
-3. Las temperaturas, la GPU y el ping llegan en las Fases 3 y 4.
+1. Comprobar con una unidad extraíble o un disco secundario que el filtro de discos no oculta dispositivos reales (aquí solo hay un NVMe).
+2. Las temperaturas, la GPU y el ping llegan en las Fases 3 y 4.
