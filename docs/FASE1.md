@@ -1,6 +1,6 @@
 # Fase 1 — Esqueleto y banco de medición
 
-**Estado: Slint medido en Fedora y dentro del presupuesto. Pendiente: Windows 10, CI en GitHub y comparación con Tauri.**
+**Estado: Slint medido en Fedora y dentro del presupuesto. CI en verde en Ubuntu y Windows. Pendiente: medir en Windows 10 y comparar con Tauri.**
 
 ## Qué hay
 - `Cargo.toml`: workspace con perfil `release` orientado a tamaño (`opt-level = "s"`, LTO, `panic = "abort"`).
@@ -8,7 +8,7 @@
 - `crates/app` (binario `perfdash`): ventana mínima de Slint con renderizador por software y una etiqueta que cambia 1 vez por segundo. Es el banco de medición de `ARQUITECTURA.md` §2.3, no la interfaz final.
 - `crates/bench` (`perfdash-bench`, solo Linux): mide CPU (% de un núcleo), RAM (PSS) y escrituras a disco de un PID y sus hijos, y devuelve código de salida 1 si pasa el presupuesto. Tiene 5 tests.
 - `scripts/measure.sh` (Fedora) y `scripts/measure.ps1` (Windows, **sin probar todavía**).
-- `.github/workflows/ci.yml`: fmt, clippy con `-D warnings`, tests y build release en Ubuntu y Windows. **Aún no ejecutado**: depende de subir la rama a GitHub.
+- `.github/workflows/ci.yml`: fmt, clippy con `-D warnings`, tests y build release en Ubuntu y Windows. **Ejecutado y en verde** en `ubuntu-latest` y `windows-latest` (run 47728958340, rama `fase-0-arquitectura`).
 
 ## Comandos
 ```bash
@@ -34,7 +34,6 @@ Es una ventana con una etiqueta, no el panel real: sirve para confirmar que el s
 
 ## Pendiente
 1. Medir Tauri para comparar (requiere `webkit2gtk4.1-devel` y herramientas de Tauri; no instalado). No bloquea: Slint ya cumple el criterio.
-2. Verificar en Windows 10: compilar, correr `measure.ps1` (sin probar) y medir el mismo banco.
-3. Subir la rama a GitHub y comprobar que la CI pasa en Ubuntu y Windows (Ubuntu usa `libfontconfig1-dev`; en Windows no se ha probado la compilación de Slint).
-4. Comprobar si KDE/Wayland avisa cuando la ventana se minimiza (riesgo R1).
-5. Instalar `sysstat` y `perf` en Fedora si se quiere contrastar `perfdash-bench` con `pidstat`.
+2. Verificar en Windows 10 (equipo real): correr `measure.ps1` (sin probar) y medir el mismo banco. La CI ya confirma que compila en Windows.
+3. Comprobar si KDE/Wayland avisa cuando la ventana se minimiza (riesgo R1).
+4. Instalar `sysstat` y `perf` en Fedora si se quiere contrastar `perfdash-bench` con `pidstat`.
