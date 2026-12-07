@@ -1,6 +1,6 @@
 [package]
-name = "perfdash-core"
-description = "Tipos comunes de PerfDash: búferes circulares, snapshot y configuración (sin código de SO)."
+name = "atalaya-core"
+description = "Tipos comunes de Atalaya: búferes circulares, snapshot y configuración (sin código de SO)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

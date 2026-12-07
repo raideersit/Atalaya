@@ -147,7 +147,7 @@ pub fn run() -> i32 {
         Err(e) => {
             eprintln!("error: {e}");
             eprintln!(
-                "uso: perfdash-bench --pid N [--duration s=300] [--interval s=1] [--max-cpu %=2] [--max-ram-mb MB=80]"
+                "uso: atalaya-bench --pid N [--duration s=300] [--interval s=1] [--max-cpu %=2] [--max-ram-mb MB=80]"
             );
             return 2;
         }

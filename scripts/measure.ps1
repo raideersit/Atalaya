@@ -1,6 +1,6 @@
 <#
- Mide el consumo de un proceso en Windows frente al presupuesto de PerfDash.
- Uso:  .\scripts\measure.ps1 -Exe .\target\release\perfdash.exe -Seconds 300
+ Mide el consumo de un proceso en Windows frente al presupuesto de Atalaya.
+ Uso:  .\scripts\measure.ps1 -Exe .\target\release\atalaya.exe -Seconds 300
  Definiciones (docs/ARQUITECTURA.md §1):
    CPU = % de UN núcleo (el Administrador de tareas divide por el nº de núcleos).
    RAM = suma de "Working Set - Private" de todos los procesos de la app.
@@ -31,12 +31,11 @@ try {
         if ($null -eq $cpuSec) { $cpuSec = ($procs | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
         if ($null -eq $first) { $first = @{ Cpu = $cpuSec; Time = Get-Date } }
         $last = @{ Cpu = $cpuSec; Time = Get-Date }
-        $names = $procs | ForEach-Object { $_.ProcessName } | Sort-Object -Unique
-        $ramMb = 0.0
-        foreach ($name in $names) {
-            $samples = (Get-Counter "\Process($name*)\Working Set - Private" -ErrorAction SilentlyContinue).CounterSamples
-            $ramMb += ($samples | Measure-Object -Property CookedValue -Sum).Sum / 1MB
-        }
+        # Independiente del idioma: WMI por PID (los contadores Get-Counter cambian de nombre según el idioma de Windows).
+        $pidSet = @($procs | ForEach-Object { $_.Id })
+        $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $pidSet -contains [int]$_.IDProcess }
+        $ramMb = ($perf | Measure-Object -Property WorkingSetPrivate -Sum).Sum / 1MB
+        if ($null -eq $ramMb -or $ramMb -le 0) { Write-Warning 'No se pudo leer la RAM privada'; $ramMb = 0.0 }
         $ramMax = [Math]::Max($ramMax, $ramMb); $ramSum += $ramMb; $n++
         Start-Sleep -Seconds 1
     }
