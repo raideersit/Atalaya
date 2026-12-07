@@ -1,4 +1,4 @@
-//! perfdash-bench: mide CPU, RAM y escrituras a disco de un PID y sus descendientes.
+//! atalaya-bench: mide CPU, RAM y escrituras a disco de un PID y sus descendientes.
 //!
 //! Definiciones (docs/ARQUITECTURA.md §1):
 //! - CPU: % de UN núcleo (100 % = un núcleo completo), promedio de la ventana.
@@ -17,6 +17,6 @@ fn main() {
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("perfdash-bench solo está disponible en Linux. En Windows usa scripts/measure.ps1.");
+    eprintln!("atalaya-bench solo está disponible en Linux. En Windows usa scripts/measure.ps1.");
     std::process::exit(2);
 }

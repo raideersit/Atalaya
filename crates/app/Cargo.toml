@@ -1,6 +1,6 @@
 [package]
-name = "perfdash"
-description = "PerfDash: panel de rendimiento de bajo consumo."
+name = "atalaya"
+description = "Atalaya: panel de rendimiento de bajo consumo."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

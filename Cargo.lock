@@ -280,6 +280,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "atalaya"
+version = "0.1.0"
+dependencies = [
+ "slint",
+ "slint-build",
+]
+
+[[package]]
+name = "atalaya-bench"
+version = "0.1.0"
+
+[[package]]
+name = "atalaya-core"
+version = "0.1.0"
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2963,22 +2979,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "perfdash"
-version = "0.1.0"
-dependencies = [
- "slint",
- "slint-build",
-]
-
-[[package]]
-name = "perfdash-bench"
-version = "0.1.0"
-
-[[package]]
-name = "perfdash-core"
-version = "0.1.0"
 
 [[package]]
 name = "pico-args"

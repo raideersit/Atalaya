@@ -1,6 +1,6 @@
 /// Búfer circular de tamaño fijo, sin asignaciones tras crearlo.
 ///
-/// El historial de PerfDash vive solo en memoria (ver `docs/ARQUITECTURA.md` §4.3).
+/// El historial de Atalaya vive solo en memoria (ver `docs/ARQUITECTURA.md` §4.3).
 #[derive(Debug, Clone)]
 pub struct RingBuffer<T: Copy + Default, const N: usize> {
     buf: [T; N],

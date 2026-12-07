@@ -1,4 +1,4 @@
-# PerfDash — Arquitectura y presupuesto de consumo (Fase 0)
+# Atalaya — Arquitectura y presupuesto de consumo (Fase 0)
 
 Este documento es la entrega de la Fase 0. Fija el stack, la estructura del repositorio, la interfaz común de métricas, la estrategia de muestreo y los riesgos conocidos. No contiene código: las firmas que aparecen son bocetos para la Fase 1.
 
@@ -94,7 +94,7 @@ Criterio de corte: si la ventana mínima de Slint usa más de **40 MB** o más d
 ## 3. Estructura del repositorio
 
 ```
-perfdash/
+atalaya/
 ├─ Cargo.toml                 # workspace
 ├─ crates/
 │  ├─ core/                   # sin código de SO: Snapshot, RingBuffer, Config, Scheduler, trait Source
@@ -107,7 +107,7 @@ perfdash/
 │  │     ├─ fps/              # presentmon.rs, mangohud.rs (feature opcional, desactivada)
 │  │     └─ selfstat.rs       # autodiagnóstico: CPU y RAM de la propia app
 │  ├─ app/                    # binario: interfaz Slint (ui/*.slint), bandeja, ciclo de vida y visibilidad
-│  └─ bench/                  # perfdash-bench: mide un PID externo y lo compara con el presupuesto
+│  └─ bench/                  # atalaya-bench: mide un PID externo y lo compara con el presupuesto
 ├─ scripts/                   # measure.sh (Fedora), measure.ps1 (Windows)
 ├─ packaging/                 # rpm/, appimage/, windows/
 ├─ docs/
@@ -238,7 +238,7 @@ Reglas:
 
 ### 5.4 Configuración
 
-- Archivo TOML en `~/.config/perfdash/` (Fedora) y `%APPDATA%\perfdash\` (Windows).
+- Archivo TOML en `~/.config/atalaya/` (Fedora) y `%APPDATA%\atalaya\` (Windows).
 - Se escribe solo cuando el usuario cambia algo.
 
 ---
@@ -255,7 +255,7 @@ No existe una API universal para leer los FPS de otros programas. Esto se repasa
   - No se garantiza cómo reaccionan los anticheats.
 - **Linux, MangoHud**:
   - El juego debe lanzarse con MangoHud (`mangohud %command%` o `MANGOHUD=1`).
-  - PerfDash lee el log de MangoHud configurado en `$XDG_RUNTIME_DIR`, que es tmpfs: no hay escrituras a disco.
+  - Atalaya lee el log de MangoHud configurado en `$XDG_RUNTIME_DIR`, que es tmpfs: no hay escrituras a disco.
   - Sin MangoHud no hay FPS externo.
 - En cualquier otro caso, el valor es N/D.
 - El módulo viene **desactivado** por defecto y solo se activa a petición del usuario.
@@ -273,7 +273,7 @@ No existe una API universal para leer los FPS de otros programas. Esto se repasa
 | R5 | **GPU en Windows vía D3DKMT**: APIs poco documentadas. La temperatura requiere drivers WDDM recientes. | Algunos valores en N/D. | Detectar con `probe()` y degradar a N/D. |
 | R6 | **Sensores de placa y ventiladores en Linux** dependen de módulos del kernel (`nct6775`, `it87` fuera del árbol) o del driver del fabricante. | N/D en algunos equipos. | Documentar los módulos y cómo cargarlos. |
 | R7 | **APU**: la VRAM reservada es pequeña (512 MB en el equipo de Fedora); la GPU usa sobre todo GTT. | El dato de VRAM engaña. | Mostrar también GTT en APUs. |
-| R8 | **Licencia de Slint**: Royalty-free con atribución o GPLv3. | Afecta la licencia de PerfDash. | Decidir antes de la Fase 7. |
+| R8 | **Licencia de Slint**: Royalty-free con atribución o GPLv3. | Afecta la licencia de Atalaya. | Decidir antes de la Fase 7. |
 | R9 | **Renderizado por software con HiDPI o ventana grande**: redimensionar repinta toda la ventana. | Picos breves de CPU. | Es raro. Medir en la Fase 5. |
 | R10 | **Coste de PDH y WMI en Windows**. | Puede pasar el presupuesto. | Medir en la Fase 2. Si se pasa, usar APIs nativas directas. |
 | R11 | **PresentMon y MangoHud**: permisos, anticheats y configuración del usuario fuera de nuestro control. | FPS externos no siempre disponibles. | Módulo opcional, desactivado por defecto, con N/D y explicación. |

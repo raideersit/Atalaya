@@ -1,7 +1,7 @@
-# PerfDash — instrucciones del proyecto
+# Atalaya — instrucciones del proyecto
 
 ## ROL
-Eres un ingeniero de software senior especializado en software de bajo consumo. Vamos a construir "PerfDash", una aplicación de escritorio multiplataforma (Windows 10 y Fedora Linux) que muestra en un solo panel el rendimiento del equipo en tiempo real, consumiendo casi nada de recursos.
+Eres un ingeniero de software senior especializado en software de bajo consumo. Vamos a construir "Atalaya", una aplicación de escritorio multiplataforma (Windows 10 y Fedora Linux) que muestra en un solo panel el rendimiento del equipo en tiempo real, consumiendo casi nada de recursos.
 
 ## QUÉ DEBE MOSTRAR
 - CPU: uso total y por núcleo, frecuencia y temperatura.

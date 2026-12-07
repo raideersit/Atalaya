@@ -1,4 +1,4 @@
-//! Núcleo de PerfDash. No contiene código dependiente del sistema operativo.
+//! Núcleo de Atalaya. No contiene código dependiente del sistema operativo.
 
 mod ring;
 

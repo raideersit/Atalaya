@@ -1,6 +1,6 @@
 [package]
-name = "perfdash-bench"
-description = "Mide el consumo de un proceso (y sus hijos) frente al presupuesto de PerfDash."
+name = "atalaya-bench"
+description = "Mide el consumo de un proceso (y sus hijos) frente al presupuesto de Atalaya."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
