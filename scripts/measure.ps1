@@ -29,8 +29,10 @@ try {
         if (-not $procs) { Write-Warning 'El proceso terminó antes de completar la ventana'; break }
         $cpuSec = ($procs | Measure-Object -Property TotalProcessorTime.TotalSeconds -Sum).Sum
         if ($null -eq $cpuSec) { $cpuSec = ($procs | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
-        if ($null -eq $first) { $first = @{ Cpu = $cpuSec; Time = Get-Date } }
-        $last = @{ Cpu = $cpuSec; Time = Get-Date }
+        # Bytes escritos (E/S de archivos y dispositivos) por los procesos de la app, acumulados desde su inicio.
+        $wr = (Get-CimInstance Win32_Process | Where-Object { $ids.ContainsKey([int]$_.ProcessId) } | Measure-Object -Property WriteTransferCount -Sum).Sum
+        if ($null -eq $first) { $first = @{ Cpu = $cpuSec; Time = Get-Date; Wr = $wr } }
+        $last = @{ Cpu = $cpuSec; Time = Get-Date; Wr = $wr }
         # Independiente del idioma: WMI por PID (los contadores Get-Counter cambian de nombre según el idioma de Windows).
         $pidSet = @($procs | ForEach-Object { $_.Id })
         $perf = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $pidSet -contains [int]$_.IDProcess }
@@ -44,8 +46,10 @@ try {
     "{0:N0} s, {1} muestras" -f $elapsed, $n
     "CPU:  {0:N2} % de un núcleo ({1:N2} % estilo Administrador de tareas, {2} núcleos)" -f $cpu, ($cpu / $cores), $cores
     "RAM:  {0:N1} MB promedio, {1:N1} MB máximo (private working set)" -f ($ramSum / [Math]::Max($n,1)), $ramMax
-    "Disco: revisar con Process Monitor (filtro Operation = WriteFile, Process = app); el presupuesto es 0."
+    $wrBytes = $last.Wr - $first.Wr
+    "Disco: {0:N0} bytes escritos en la ventana (contador WriteTransferCount; el presupuesto es 0)" -f $wrBytes
     $ok = $true
+    if ($wrBytes -gt 0) { "FALLA: $wrBytes bytes escritos a disco"; $ok = $false }
     if ($cpu -ge $MaxCpu)    { "FALLA: CPU $([Math]::Round($cpu,2)) % >= $MaxCpu %"; $ok = $false }
     if ($ramMax -ge $MaxRamMb) { "FALLA: RAM $([Math]::Round($ramMax,1)) MB >= $MaxRamMb MB"; $ok = $false }
     if ($ok) { 'OK: CPU y RAM dentro del presupuesto' } else { exit 1 }
