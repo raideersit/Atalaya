@@ -8,6 +8,8 @@ publish.workspace = true
 build = "build.rs"
 
 [dependencies]
+atalaya-core = { path = "../core" }
+atalaya-sensors = { path = "../sensors" }
 slint = { version = "1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
 
 [build-dependencies]

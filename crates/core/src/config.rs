@@ -1,0 +1,124 @@
+//! Modos de funcionamiento e intervalos de muestreo (docs/ARQUITECTURA.md §5.2).
+
+use std::time::Duration;
+
+use crate::SourceId;
+
+/// Menor intervalo permitido: protege el presupuesto de consumo de una configuración extrema.
+pub const MIN_INTERVAL: Duration = Duration::from_millis(500);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Mode {
+    /// Panel completo visible.
+    Visible,
+    /// Widget compacto visible.
+    Compact,
+    /// Minimizada, oculta o en la bandeja.
+    Background,
+}
+
+/// Configuración de una fuente. `None` en un intervalo significa "no se consulta en ese modo".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceConfig {
+    pub enabled: bool,
+    pub visible: Option<Duration>,
+    pub compact: Option<Duration>,
+    pub background: Option<Duration>,
+}
+
+impl SourceConfig {
+    const fn new(visible: Option<u64>, compact: Option<u64>, background: Option<u64>) -> Self {
+        const fn secs(s: Option<u64>) -> Option<Duration> {
+            match s {
+                Some(s) => Some(Duration::from_secs(s)),
+                None => None,
+            }
+        }
+        Self {
+            enabled: true,
+            visible: secs(visible),
+            compact: secs(compact),
+            background: secs(background),
+        }
+    }
+
+    /// Intervalo efectivo en un modo: `None` si la fuente está desactivada o apagada en él.
+    pub fn interval(&self, mode: Mode) -> Option<Duration> {
+        if !self.enabled {
+            return None;
+        }
+        let iv = match mode {
+            Mode::Visible => self.visible,
+            Mode::Compact => self.compact,
+            Mode::Background => self.background,
+        };
+        iv.map(|d| d.max(MIN_INTERVAL))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    sources: [SourceConfig; SourceId::COUNT],
+}
+
+impl Config {
+    pub fn get(&self, id: SourceId) -> &SourceConfig {
+        &self.sources[id.index()]
+    }
+
+    pub fn get_mut(&mut self, id: SourceId) -> &mut SourceConfig {
+        &mut self.sources[id.index()]
+    }
+}
+
+impl Default for Config {
+    /// Valores por defecto de la tabla de docs/ARQUITECTURA.md §5.2.
+    fn default() -> Self {
+        let mut sources = [SourceConfig::new(Some(1), Some(5), Some(10)); SourceId::COUNT];
+        sources[SourceId::Cpu.index()] = SourceConfig::new(Some(1), Some(5), Some(10));
+        sources[SourceId::CpuCores.index()] = SourceConfig::new(Some(1), None, None);
+        sources[SourceId::Memory.index()] = SourceConfig::new(Some(1), Some(5), Some(10));
+        sources[SourceId::Disk.index()] = SourceConfig::new(Some(1), Some(5), None);
+        sources[SourceId::Network.index()] = SourceConfig::new(Some(1), Some(5), None);
+        Self { sources }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_follow_the_architecture_table() {
+        let c = Config::default();
+        let cpu = c.get(SourceId::Cpu);
+        assert_eq!(cpu.interval(Mode::Visible), Some(Duration::from_secs(1)));
+        assert_eq!(cpu.interval(Mode::Compact), Some(Duration::from_secs(5)));
+        assert_eq!(
+            cpu.interval(Mode::Background),
+            Some(Duration::from_secs(10))
+        );
+        let cores = c.get(SourceId::CpuCores);
+        assert_eq!(cores.interval(Mode::Compact), None);
+        assert_eq!(c.get(SourceId::Disk).interval(Mode::Background), None);
+    }
+
+    #[test]
+    fn disabled_source_has_no_interval() {
+        let mut c = Config::default();
+        c.get_mut(SourceId::Memory).enabled = false;
+        for m in [Mode::Visible, Mode::Compact, Mode::Background] {
+            assert_eq!(c.get(SourceId::Memory).interval(m), None);
+        }
+    }
+
+    #[test]
+    fn interval_is_clamped_to_the_minimum() {
+        let mut c = Config::default();
+        c.get_mut(SourceId::Cpu).visible = Some(Duration::from_millis(10));
+        assert_eq!(
+            c.get(SourceId::Cpu).interval(Mode::Visible),
+            Some(MIN_INTERVAL)
+        );
+    }
+}
