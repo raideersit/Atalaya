@@ -1,0 +1,282 @@
+# PerfDash — Arquitectura y presupuesto de consumo (Fase 0)
+
+Este documento es la entrega de la Fase 0. Fija el stack, la estructura del repositorio, la interfaz común de métricas, la estrategia de muestreo y los riesgos conocidos. No contiene código: las firmas que aparecen son bocetos para la Fase 1.
+
+Todas las cifras de consumo de este documento son **estimaciones**. Se confirman o se corrigen con mediciones reales al comenzar la Fase 1 (ver §2.3).
+
+---
+
+## 0. Equipos de referencia
+
+| | Fedora (desarrollo principal) | Windows 10 (verificación) |
+|---|---|---|
+| CPU | AMD Ryzen 3 4300U, 4 núcleos / 4 hilos | por definir |
+| GPU | Radeon integrada (`amdgpu`), 512 MB de VRAM reservada + GTT | por definir |
+| RAM | 7,3 GB | por definir |
+| Escritorio | KDE Plasma sobre **Wayland** | — |
+| Sensores hwmon | `k10temp`, `amdgpu`, `nvme`, `hp` (2 ventiladores), `acpitz`, batería | — |
+| Ping sin root | Sí (`net.ipv4.ping_group_range = 0 2147483647`) | `IcmpSendEcho2` no requiere admin |
+| Herramientas que faltan | Rust/cargo, `sysstat` (pidstat), `perf` | por revisar |
+
+Completar la columna de Windows al inicio de la Fase 1.
+
+---
+
+## 1. Presupuesto de consumo: cómo se mide
+
+El presupuesto de `CLAUDE.md` es no negociable. Para que se pueda verificar, cada cifra tiene una definición exacta.
+
+| Recurso | Límite | Cómo se mide |
+|---|---|---|
+| CPU, modo compacto | < 1 % | % de **un núcleo** (100 % = un núcleo completo, convención de `pidstat` y `top`). Promedio en una ventana de 5 min. |
+| CPU, panel completo visible | < 2 % | Igual que arriba. |
+| RAM en reposo | < 80 MB | Suma de **todos** los procesos de la app. Linux: PSS de `/proc/PID/smaps_rollup`. Windows: *private working set*. |
+| Escrituras a disco | 0 en uso normal | Linux: `write_bytes` de `/proc/PID/io` no cambia. Windows: Process Monitor o el contador de bytes de escritura del proceso. |
+
+Notas:
+- **El % de un núcleo es más estricto** que el % que muestra el Administrador de tareas de Windows, que divide por el número de núcleos. En el equipo de Fedora (4 núcleos), 1 % del Administrador de tareas equivale a 4 % de un núcleo. Los informes muestran las dos cifras para evitar confusiones.
+- **RSS no se usa** porque cuenta las bibliotecas compartidas completas y exagera el consumo real.
+- La única escritura permitida es guardar la configuración cuando el usuario la cambia. No hay logs a archivo: solo `stderr`, en nivel `warn`.
+
+---
+
+## 2. Stack
+
+### 2.1 Comparación
+
+Escenario: panel completo visible, actualizando a 1 Hz, sin otra actividad.
+
+| Opción | RAM en Fedora | RAM en Windows 10 | CPU (% de 1 núcleo) | ¿Cumple el presupuesto? |
+|---|---|---|---|---|
+| Electron | 150–300 MB | 150–250 MB | 1–4 % | No |
+| **Tauri 2** (stack por defecto de `CLAUDE.md`) | 95–175 MB: proceso Rust + GTK 25–35, `WebKitWebProcess` 60–120, `WebKitNetworkProcess` 10–20 | 70–130 MB: 4 a 6 procesos `msedgewebview2` | 1–3 %: JS, layout, composición e IPC en JSON | En Linux **no**. En Windows, al límite |
+| egui / eframe (OpenGL) | 40–90 MB (carga el driver GL) | 40–80 MB | 0,5–2 % (modo inmediato: repinta todo el cuadro) | Dudoso |
+| **Rust + Slint, renderizador por software** | **12–30 MB**, un solo proceso | **12–30 MB** | **0,1–0,5 %** (repinta solo las regiones que cambian) | **Sí, con margen** |
+
+Coste estimado del propio recolector (común a todas las opciones): leer unos 20 archivos de `/proc` y sysfs con descriptores ya abiertos cuesta entre 50 y 200 µs por tick, menos de 0,05 % de un núcleo a 1 Hz. Las llamadas a NVML son del orden de decenas de µs cada una.
+
+### 2.2 Decisión: Rust + Slint
+
+Se reemplaza la capa de interfaz de Tauri por Slint. El backend sigue siendo Rust, como pedía el stack por defecto.
+
+Motivos:
+- El riesgo ya anotado en `CLAUDE.md` se confirma: con WebKitGTK, Tauri pasa los 80 MB en Fedora solo con la interfaz.
+- Slint corre en un solo proceso, sin WebView. No depende de WebView2 en Windows ni de WebKitGTK en Fedora.
+- Con el **renderizador por software** la interfaz no carga el driver de la GPU. Eso ahorra memoria y evita que la app altere la medición de GPU que ella misma muestra.
+- El *partial rendering* de Slint repinta solo lo que cambió, que es lo que exige la regla de "interfaz liviana".
+
+Piezas que acompañan a Slint:
+
+| Necesidad | Elección |
+|---|---|
+| Gráficos en vivo | `Path` de Slint (equivale a un SVG simple) generado desde los búferes circulares. Si resulta caro, `SharedPixelBuffer` dibujado desde Rust. Se decide midiendo en la Fase 5. |
+| Bandeja del sistema | Linux: `ksni` (StatusNotifierItem por D-Bus, sin cargar GTK). Windows: `tray-icon`. |
+| GPU NVIDIA | `nvml-wrapper`, con carga dinámica de la biblioteca. |
+| Instalador de Windows | `cargo-packager` (NSIS o WiX), generado en un runner de Windows. |
+| AppImage y RPM | `cargo-packager` para AppImage y `cargo-generate-rpm` para RPM. |
+| Fuente tipográfica | Una fuente incluida en el binario, para que el texto se vea igual en ambos sistemas. |
+
+Licencia de Slint: se puede usar con la licencia *Royalty-free 2.0* (gratuita para aplicaciones de escritorio, exige una atribución visible) o con GPLv3. Hay que elegir antes de publicar (riesgo R8).
+
+Descartes:
+- **Electron**: entre 2 y 4 veces el límite de RAM.
+- **Tauri 2**: no cumple la RAM en Linux.
+- **egui**: modo inmediato y driver GL cargado; peor relación consumo/beneficio que Slint.
+
+### 2.3 Salvaguarda: medir antes de construir
+
+La regla 7 de `CLAUDE.md` pide medir, no suponer. Por eso la **primera tarea de la Fase 1** es construir una ventana mínima con Slint y otra con Tauri, cada una con una etiqueta que cambia una vez por segundo, y medirlas en Fedora y en Windows con el método de §1.
+
+Criterio de corte: si la ventana mínima de Slint usa más de **40 MB** o más de **0,3 %** de un núcleo, se revisa esta decisión antes de seguir con la Fase 1.
+
+---
+
+## 3. Estructura del repositorio
+
+```
+perfdash/
+├─ Cargo.toml                 # workspace
+├─ crates/
+│  ├─ core/                   # sin código de SO: Snapshot, RingBuffer, Config, Scheduler, trait Source
+│  ├─ sensors/
+│  │  └─ src/
+│  │     ├─ linux/            # cpu.rs, mem.rs, disk.rs, net.rs, hwmon.rs
+│  │     ├─ windows/          # cpu.rs, mem.rs, disk.rs, net.rs, temps_lhm.rs
+│  │     ├─ gpu/              # nvml.rs (ambos SO), amd_sysfs.rs, intel_sysfs.rs, d3dkmt.rs (Windows)
+│  │     ├─ ping/             # icmp_linux.rs, icmp_windows.rs
+│  │     ├─ fps/              # presentmon.rs, mangohud.rs (feature opcional, desactivada)
+│  │     └─ selfstat.rs       # autodiagnóstico: CPU y RAM de la propia app
+│  ├─ app/                    # binario: interfaz Slint (ui/*.slint), bandeja, ciclo de vida y visibilidad
+│  └─ bench/                  # perfdash-bench: mide un PID externo y lo compara con el presupuesto
+├─ scripts/                   # measure.sh (Fedora), measure.ps1 (Windows)
+├─ packaging/                 # rpm/, appimage/, windows/
+├─ docs/
+│  └─ ARQUITECTURA.md
+└─ .github/workflows/ci.yml   # compila y corre los tests en Linux y Windows
+```
+
+Dependencias entre crates:
+- `app` depende de `core` y de `sensors`, pero **la interfaz solo usa tipos de `core`**. No sabe en qué sistema corre (regla técnica 1).
+- `sensors` elige el adaptador con `#[cfg(target_os = "...")]`. No hay `if` de sistema operativo fuera de `sensors`.
+- `core` no tiene dependencias de sistema y se prueba con tests unitarios en cualquier plataforma.
+
+---
+
+## 4. Interfaz común de métricas
+
+### 4.1 Snapshot
+
+- `Snapshot` es una estructura de tamaño fijo, preasignada al arrancar.
+- Cada valor es un `Option<T>`. `None` se muestra como **"N/D"**. Nunca se rellena un valor que el sistema no expone (regla técnica 2).
+- Los vectores que dependen del hardware (núcleos, GPUs, sensores de temperatura, ventiladores, hosts de ping) se dimensionan una sola vez al detectar el hardware. **Cero asignaciones de memoria por muestra.**
+
+Contenido:
+
+| Grupo | Campos |
+|---|---|
+| CPU | uso total, uso por núcleo, frecuencia (por núcleo o media), temperatura |
+| Memoria | usada, disponible, total, swap usada y total |
+| GPU (una por adaptador) | uso, VRAM usada y total, GTT usada (APU), temperatura, frecuencia, ventilador |
+| Térmico | lista de sensores (etiqueta, tipo: disco/placa/otro, °C) y ventiladores (etiqueta, RPM) |
+| Disco | bytes/s de lectura y de escritura |
+| Red | bytes/s de subida y de bajada |
+| Ping (por host) | latencia, jitter, % de pérdida |
+| FPS | redibujos/s de la app; FPS externos y proceso de origen (si el módulo está activo) |
+| Autodiagnóstico | CPU (% de un núcleo) y RAM (PSS o private WS) de la propia app |
+
+### 4.2 Trait de fuente (boceto)
+
+```
+trait Source {
+    fn id(&self) -> SourceId;
+    fn probe(&mut self) -> Capabilities;               // qué existe en este equipo; se llama una vez
+    fn cost(&self) -> Cost;                            // Barato | Medio | Caro
+    fn sample(&mut self, now: Instant, out: &mut Snapshot); // escribe solo sus campos
+}
+```
+
+- `probe()` abre los descriptores y las conexiones que la fuente va a reutilizar. Lo que no existe queda marcado y **no se vuelve a consultar**.
+- `cost()` decide en qué modos corre la fuente (§5).
+- Fuentes: `Cpu`, `Memory`, `Disk`, `Network`, `Gpu(n)`, `Thermal`, `Ping`, `Fps`, `SelfStat`.
+- Las tasas (CPU %, disco, red) se calculan con la diferencia entre dos lecturas dividida por el tiempo monotónico real que pasó entre ellas. Así, cambiar de modo o de intervalo no distorsiona los valores.
+
+### 4.3 Historial
+
+- `RingBuffer<f32, N>` de tamaño fijo por serie: 300 puntos, unos 5 minutos a 1 s.
+- Unos 1,2 KB por serie; menos de 100 KB para todas las series.
+- Es propiedad del recolector. La interfaz lo lee bajo un mutex que se mantiene solo durante la copia.
+- Vive solo en memoria. No se guarda a disco.
+
+### 4.4 Fuentes por sistema
+
+Ninguna lanza un proceso externo por muestra. Todas mantienen abiertas sus conexiones o descriptores.
+
+| Métrica | Fedora | Windows 10 |
+|---|---|---|
+| CPU total y por núcleo | `/proc/stat` (descriptor abierto, `pread`) | `NtQuerySystemInformation` |
+| Frecuencia de CPU | `cpufreq/scaling_cur_freq` | PDH `% Processor Performance` × frecuencia base, con la consulta abierta |
+| RAM y swap | `/proc/meminfo` | `GlobalMemoryStatusEx` |
+| Disco | `/proc/diskstats` | PDH `PhysicalDisk(_Total)`, consulta abierta |
+| Red | `/proc/net/dev` | `GetIfTable2` |
+| GPU NVIDIA | NVML (`libnvidia-ml.so.1`), inicializado una vez | NVML (`nvml.dll`) |
+| GPU AMD | sysfs: `gpu_busy_percent`, `mem_info_vram_*`, `mem_info_gtt_*`, hwmon `amdgpu` | D3DKMT: uso, memoria y temperatura (`ADAPTERPERFDATA`) |
+| GPU Intel | sysfs: frecuencia. Uso solo con la PMU de `perf` si está permitida; si no, N/D | D3DKMT |
+| Temperatura de CPU | hwmon `k10temp`, `coretemp` o `zenpower` | Solo si LibreHardwareMonitor está corriendo aparte: WMI `root\LibreHardwareMonitor` con conexión persistente. Si no, N/D |
+| Disco, placa y ventiladores | hwmon: `nvme`, `drivetemp`, `nct6775`, `it87`, drivers de fabricante (como `hp`) | LibreHardwareMonitor por WMI. NVMe con `IOCTL_STORAGE_QUERY_PROPERTY` (falta verificar que funcione sin admin) |
+| Ping | socket ICMP `SOCK_DGRAM` sin root | `IcmpSendEcho2`, sin admin |
+| Autodiagnóstico | `/proc/self/stat`, `/proc/self/smaps_rollup` | `GetProcessTimes`, `GetProcessMemoryInfo` |
+
+En Linux se lee `/proc` y sysfs directamente en vez de usar `sysinfo`: permite reutilizar descriptores y no asignar memoria en cada muestra. En Windows, `sysinfo` puede usarse donde simplifique, pero nunca con enumeración de procesos.
+
+Ninguna fuente exige administrador o root. Las que solo funcionan con permisos extra (temperaturas de CPU en Windows vía LibreHardwareMonitor, uso de GPU Intel en Linux, FPS con PresentMon) muestran N/D sin ellos y lo explican en la configuración.
+
+---
+
+## 5. Hilo recolector y muestreo adaptativo
+
+### 5.1 Un solo hilo
+
+El recolector es un único hilo con este ciclo:
+
+1. Espera hasta el próximo tick, un comando de control o una respuesta de ping.
+2. Muestrea solo las fuentes a las que les toca en este tick.
+3. Escribe en los búferes circulares.
+4. Si la interfaz está visible, le envía lo que cambió con `slint::invoke_from_event_loop`.
+
+Espera con una sola primitiva por sistema:
+- **Linux**: `poll()` sobre un `eventfd` de control y el socket ICMP, con timeout hasta el próximo tick.
+- **Windows**: `WaitForMultipleObjects` sobre un evento de control y los eventos de `IcmpSendEcho2`.
+
+Así la respuesta de ping despierta al recolector en el momento exacto, sin necesitar otro hilo.
+
+**Coalescencia**: todos los intervalos son múltiplos del tick base y están alineados. Hay una sola activación por tick, aunque haya varias fuentes.
+
+### 5.2 Intervalos por modo (valores por defecto, todos configurables)
+
+| Fuente | Panel visible | Compacto | Segundo plano |
+|---|---|---|---|
+| CPU total, RAM | 1 s | 5 s | 10 s (alimenta el tooltip de la bandeja) o pausa |
+| CPU por núcleo, frecuencia | 1 s | solo si el widget compacto lo muestra | apagado |
+| Disco, red | 1 s | 5 s si se muestran | apagado |
+| GPU | 1 s | 5 s si se muestra | apagado |
+| Temperaturas, ventiladores | 2 s | 5 s si se muestran | apagado |
+| Ping | 5 s | 5 s si se muestra | apagado (opcional: 30 s) |
+| FPS externo | apagado por defecto; 1 s si se activa | apagado | apagado |
+
+Reglas:
+- El modo compacto solo consulta lo que el widget compacto muestra.
+- Cada fuente se puede desactivar. Una fuente desactivada no se consulta y no tiene descriptores abiertos.
+- **Segundo plano**: minimizada, oculta o en la bandeja. La interfaz deja de recibir datos y no redibuja.
+
+### 5.3 Ping
+
+- Hosts por defecto: `1.1.1.1` y `8.8.8.8`. Configurables.
+- Un paquete ICMP pequeño (carga de 32 bytes) por host cada 5 s.
+- Latencia: tiempo de ida y vuelta medido con reloj monotónico.
+- Jitter: media de la diferencia absoluta entre latencias consecutivas.
+- Pérdida: porcentaje de paquetes sin respuesta dentro de un timeout de 2 s, sobre los últimos 60 envíos (5 min).
+
+### 5.4 Configuración
+
+- Archivo TOML en `~/.config/perfdash/` (Fedora) y `%APPDATA%\perfdash\` (Windows).
+- Se escribe solo cuando el usuario cambia algo.
+
+---
+
+## 6. FPS: límites honestos
+
+No existe una API universal para leer los FPS de otros programas. Esto se repasa de nuevo con más detalle antes de construir la Fase 4.
+
+- **FPS propios**: redibujos por segundo reales de Slint. Como la interfaz solo redibuja cuando algo cambia, a 1 Hz el valor será cerca de 1. Es correcto, no un fallo.
+- **Windows, PresentMon**:
+  - Se basa en ETW. Requiere administrador o pertenecer al grupo *Performance Log Users*.
+  - Al activar el módulo se lanza **un** proceso PresentMon de larga duración y se lee su salida por stdout. No se lanza un proceso por muestra.
+  - Solo ve aplicaciones que presentan con DXGI, D3D o Vulkan.
+  - No se garantiza cómo reaccionan los anticheats.
+- **Linux, MangoHud**:
+  - El juego debe lanzarse con MangoHud (`mangohud %command%` o `MANGOHUD=1`).
+  - PerfDash lee el log de MangoHud configurado en `$XDG_RUNTIME_DIR`, que es tmpfs: no hay escrituras a disco.
+  - Sin MangoHud no hay FPS externo.
+- En cualquier otro caso, el valor es N/D.
+- El módulo viene **desactivado** por defecto y solo se activa a petición del usuario.
+
+---
+
+## 7. Riesgos
+
+| # | Riesgo | Impacto | Mitigación |
+|---|---|---|---|
+| R1 | **Wayland no informa "minimizado"** a las aplicaciones. El escritorio de desarrollo es KDE en Wayland. | La app podría seguir trabajando minimizada. | Usar el estado *suspended* / `WindowEvent::Occluded` de winit. Si KWin no lo emite, pasar a modo compacto al perder el foco. Verificar en la Fase 1. |
+| R2 | **Bandeja en GNOME**: necesita la extensión AppIndicator. | Sin icono de bandeja en GNOME. | En KDE y Windows funciona. Sin bandeja, minimizar equivale a pausa. |
+| R3 | **Temperatura de CPU en Windows**: no hay API nativa sin driver. | N/D si el usuario no tiene LibreHardwareMonitor. | Leer LibreHardwareMonitor por WMI si está corriendo (con admin, aparte). Su driver ha tenido avisos de Windows Defender: documentarlo. |
+| R4 | **Uso de GPU Intel en Linux**: requiere la PMU de `perf` (`perf_event_paranoid ≤ 0` o `CAP_PERFMON`). En el equipo de Fedora vale 2. | N/D por defecto. | Mostrar frecuencia, que sí está disponible, y documentar cómo habilitar el uso. |
+| R5 | **GPU en Windows vía D3DKMT**: APIs poco documentadas. La temperatura requiere drivers WDDM recientes. | Algunos valores en N/D. | Detectar con `probe()` y degradar a N/D. |
+| R6 | **Sensores de placa y ventiladores en Linux** dependen de módulos del kernel (`nct6775`, `it87` fuera del árbol) o del driver del fabricante. | N/D en algunos equipos. | Documentar los módulos y cómo cargarlos. |
+| R7 | **APU**: la VRAM reservada es pequeña (512 MB en el equipo de Fedora); la GPU usa sobre todo GTT. | El dato de VRAM engaña. | Mostrar también GTT en APUs. |
+| R8 | **Licencia de Slint**: Royalty-free con atribución o GPLv3. | Afecta la licencia de PerfDash. | Decidir antes de la Fase 7. |
+| R9 | **Renderizado por software con HiDPI o ventana grande**: redimensionar repinta toda la ventana. | Picos breves de CPU. | Es raro. Medir en la Fase 5. |
+| R10 | **Coste de PDH y WMI en Windows**. | Puede pasar el presupuesto. | Medir en la Fase 2. Si se pasa, usar APIs nativas directas. |
+| R11 | **PresentMon y MangoHud**: permisos, anticheats y configuración del usuario fuera de nuestro control. | FPS externos no siempre disponibles. | Módulo opcional, desactivado por defecto, con N/D y explicación. |
+| R12 | **Entorno de desarrollo incompleto**: faltan Rust, `sysstat` y `perf` en Fedora. | Bloquea la Fase 1. | Instalar `rustup`, `sysstat` y `perf` al inicio de la Fase 1. |
+| R13 | **Windows 10 sin soporte de Microsoft** desde octubre de 2025. | Algunas APIs recientes pueden no estar. | Probar igual en Windows 10 y degradar con `probe()`. |
+| R14 | **Las estimaciones de §2 pueden fallar**. | Decisión de stack equivocada. | Medición de ventanas mínimas al inicio de la Fase 1, con criterio de corte (§2.3). |
