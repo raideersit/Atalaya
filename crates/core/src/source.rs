@@ -1,0 +1,67 @@
+//! Interfaz común de las fuentes de métricas (docs/ARQUITECTURA.md §4.2).
+
+use std::time::Instant;
+
+use crate::Snapshot;
+
+/// Fuentes de la Fase 2. Se agregan más (GPU, térmico, ping, FPS) en las fases siguientes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SourceId {
+    /// Uso total de CPU.
+    Cpu,
+    /// Uso por núcleo y frecuencia.
+    CpuCores,
+    Memory,
+    Disk,
+    Network,
+}
+
+impl SourceId {
+    pub const COUNT: usize = 5;
+    pub const ALL: [SourceId; Self::COUNT] = [
+        SourceId::Cpu,
+        SourceId::CpuCores,
+        SourceId::Memory,
+        SourceId::Disk,
+        SourceId::Network,
+    ];
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            SourceId::Cpu => "cpu",
+            SourceId::CpuCores => "cpu_cores",
+            SourceId::Memory => "memory",
+            SourceId::Disk => "disk",
+            SourceId::Network => "network",
+        }
+    }
+}
+
+/// Coste aproximado de una muestra. Las fuentes caras (GPU, térmico) entrarán con la Fase 3.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cost {
+    Cheap,
+    Medium,
+    Expensive,
+}
+
+pub trait Source: Send {
+    fn id(&self) -> SourceId;
+
+    fn cost(&self) -> Cost {
+        Cost::Cheap
+    }
+
+    /// Detecta si la fuente existe en este equipo, abre los descriptores o conexiones que va a
+    /// reutilizar y dimensiona los campos de `snap` que le tocan. Se llama una vez.
+    /// Devuelve `false` si no existe: no se vuelve a consultar y sus campos quedan en N/D.
+    fn probe(&mut self, snap: &mut Snapshot) -> bool;
+
+    /// Lee el sistema y escribe solo los campos de esta fuente. No debe asignar memoria ni
+    /// lanzar procesos. Las tasas se calculan con el tiempo real transcurrido entre lecturas.
+    fn sample(&mut self, now: Instant, out: &mut Snapshot);
+}

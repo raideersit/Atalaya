@@ -8,13 +8,14 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
+    [string[]]$AppArgs = @(),
     [int]$Seconds = 300,
     [double]$MaxCpu = 2.0,
     [double]$MaxRamMb = 80.0
 )
 $ErrorActionPreference = 'Stop'
 
-$proc = Start-Process -FilePath $Exe -PassThru
+$proc = if ($AppArgs.Count -gt 0) { Start-Process -FilePath $Exe -ArgumentList $AppArgs -PassThru } else { Start-Process -FilePath $Exe -PassThru }
 try {
     Start-Sleep -Seconds 5   # el arranque no cuenta como reposo
     $ids = @{ $proc.Id = $true }

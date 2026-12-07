@@ -1,14 +1,17 @@
-// Ventana mínima de la Fase 1: sirve de banco de medición del stack (docs/ARQUITECTURA.md §2.3).
+// Ventana provisional: muestra las métricas base en texto. Sirve de banco de medición del
+// conjunto recolector + interfaz; el panel real es la Fase 5.
 export component MainWindow inherits Window {
     in property <string> text;
     title: "Atalaya";
-    width: 320px;
-    height: 120px;
+    width: 420px;
+    height: 240px;
 
     Text {
         text: root.text;
-        font-size: 18px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+        font-size: 13px;
+        x: 12px;
+        y: 10px;
+        width: parent.width - 24px;
+        wrap: word-wrap;
     }
 }

@@ -78,5 +78,5 @@ Si una fase falla dos veces seguidas, avísame y sugiere subir un nivel de model
 ## ESTADO ACTUAL
 - **Fase 0 completada y confirmada** (2026-12-06). Entrega en `docs/ARQUITECTURA.md`.
 - **Fase 1 completada** (2026-12-07). Slint medido en Fedora (0,09 % CPU, 10,2 MB, 0 escrituras) y en Windows 10 (0,02 % CPU, 8,5 MB, 0 escrituras), CI en verde en ambos. Informe en `docs/FASE1.md`. Pendientes menores no bloqueantes: comparar con Tauri y comprobar el aviso de minimizado en KDE/Wayland (riesgo R1).
-- **Siguiente:** Fase 2 – Métricas base. Recomendado Sonnet 5.5, effort medium; falta preguntar el punto (a) y esperar confirmación antes de empezar.
+- **Fase en curso:** Fase 2 – Métricas base. Se ejecuta con Sonnet 5.5, effort medium (punto (a) ya respondido). Implementada y medida en Windows 10 (0,16 % CPU visible, 0,05 % compacto, 13,2 MB, 0 escrituras; ver `docs/FASE2.md`). **Falta medir en Fedora** (`scripts/measure.sh` y el ejemplo `probe`) antes de darla por terminada.
 - Al terminar cada fase, actualiza esta sección con la fase completada y la siguiente.
