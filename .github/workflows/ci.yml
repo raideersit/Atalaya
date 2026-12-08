@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  # Permite lanzar la CI a mano desde la pestaña Actions (botón «Run workflow»).
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
