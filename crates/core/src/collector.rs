@@ -35,13 +35,15 @@ pub struct Collector {
 
 impl Collector {
     /// Arranca el hilo. `on_update` se llama (desde el hilo recolector) tras cada publicación,
-    /// salvo en segundo plano, donde la interfaz no debe despertarse. Recibe lo recién publicado
-    /// y debe ser barata: por ejemplo, preparar el texto y llamar a `slint::invoke_from_event_loop`.
+    /// salvo en segundo plano, donde la interfaz no debe despertarse. Recibe el estado recién
+    /// publicado, con su historial, **mientras se mantiene el candado**: debe ser barata y no
+    /// llamar de vuelta al recolector (por ejemplo, preparar los textos y los gráficos y enviarlos
+    /// con `slint::invoke_from_event_loop`).
     pub fn start(
         sources: Vec<Box<dyn Source>>,
         config: Config,
         mode: Mode,
-        on_update: impl Fn(&Snapshot) + Send + 'static,
+        on_update: impl Fn(&State) + Send + 'static,
     ) -> io::Result<Self> {
         let (tx, rx) = mpsc::channel();
         let state = Arc::new(Mutex::new(State::default()));
@@ -99,7 +101,7 @@ fn run(
     mut mode: Mode,
     rx: mpsc::Receiver<Command>,
     shared: Arc<Mutex<State>>,
-    on_update: impl Fn(&Snapshot),
+    on_update: impl Fn(&State),
 ) {
     // Copia de trabajo: las fuentes escriben aquí y solo se publica bajo candado la copia final.
     let mut work = Snapshot::default();
@@ -125,14 +127,13 @@ fn run(
             for s in sources.iter_mut().filter(|s| due.contains(s.id())) {
                 s.sample(now, &mut work);
             }
-            {
-                let mut st = lock(&shared);
-                st.snapshot.clone_from(&work);
-                st.history.record(due, &work);
-            }
+            let mut st = lock(&shared);
+            st.snapshot.clone_from(&work);
+            st.history.record(due, &work);
             if mode != Mode::Background {
-                on_update(&work);
+                on_update(&st);
             }
+            drop(st);
         }
 
         let cmd = match sched.next_wakeup(Instant::now(), mode, &config, present) {

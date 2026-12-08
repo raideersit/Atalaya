@@ -14,6 +14,8 @@ mod ping;
 #[cfg(target_os = "linux")]
 pub use mangohud::setup_hint;
 #[cfg(target_os = "linux")]
+mod selfstat;
+#[cfg(target_os = "linux")]
 mod sources;
 #[cfg(all(target_os = "linux", test))]
 mod testfs;
@@ -25,5 +27,6 @@ pub fn sources(config: &atalaya_core::Config) -> Vec<Box<dyn atalaya_core::Sourc
     v.push(Box::new(hwmon::Thermal::new("/sys")));
     v.push(Box::new(ping::Ping::new(&config.ping_hosts)));
     v.push(Box::new(mangohud::MangoHud::new(mangohud::log_dir())));
+    v.push(Box::new(selfstat::SelfStat::new()));
     v
 }

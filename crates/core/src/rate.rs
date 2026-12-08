@@ -33,6 +33,42 @@ impl RateCalc {
     }
 }
 
+/// Tasa promediada sobre las últimas `N` lecturas de un contador acumulativo.
+///
+/// Sirve para contadores de baja resolución: el tiempo de CPU de un proceso avanza en pasos de
+/// 10 ms (Linux) o ~15,6 ms (Windows), así que entre dos lecturas de 2 s casi siempre vale 0 o un
+/// salto grande. Promediando sobre ~20 s la cifra converge a la real (docs/FASE5.md).
+#[derive(Debug, Clone, Default)]
+pub struct WindowedRate<const N: usize> {
+    samples: std::collections::VecDeque<(Instant, u64)>,
+}
+
+impl<const N: usize> WindowedRate<N> {
+    pub fn new() -> Self {
+        Self {
+            samples: std::collections::VecDeque::with_capacity(N),
+        }
+    }
+
+    /// Registra el contador y devuelve unidades por segundo entre la lectura más antigua de la
+    /// ventana y esta. `None` con una sola lectura. Si el contador retrocede o pasa demasiado
+    /// tiempo (pausa, segundo plano largo), empieza de nuevo.
+    pub fn update(&mut self, now: Instant, counter: u64) -> Option<f64> {
+        if let Some(&(t, c)) = self.samples.back() {
+            if counter < c || now.saturating_duration_since(t) > MAX_GAP {
+                self.samples.clear();
+            }
+        }
+        if self.samples.len() == N {
+            self.samples.pop_front();
+        }
+        self.samples.push_back((now, counter));
+        let &(t0, c0) = self.samples.front()?;
+        let dt = now.saturating_duration_since(t0);
+        (self.samples.len() > 1 && !dt.is_zero()).then(|| (counter - c0) as f64 / dt.as_secs_f64())
+    }
+}
+
 /// Tiempos acumulados de CPU en una unidad cualquiera (jiffies, 100 ns...).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CpuTimes {
@@ -133,6 +169,40 @@ mod tests {
                 }
             ),
             Some(100.0)
+        );
+    }
+
+    #[test]
+    fn windowed_rate_averages_out_coarse_counters() {
+        let mut w: WindowedRate<4> = WindowedRate::new();
+        let t0 = Instant::now();
+        // Un contador que avanza de a 10 en pasos irregulares: 0,0,10,0,... = 2,5 por segundo
+        // de media, aunque cada intervalo de 2 s vea 0 o 10.
+        assert_eq!(w.update(t0, 0), None);
+        assert_eq!(w.update(t0 + Duration::from_secs(2), 0), Some(0.0));
+        assert_eq!(w.update(t0 + Duration::from_secs(4), 10), Some(2.5));
+        assert_eq!(w.update(t0 + Duration::from_secs(6), 10), Some(10.0 / 6.0));
+        // Con la ventana llena (4 lecturas) cada nueva lectura descarta la más antigua.
+        assert_eq!(w.update(t0 + Duration::from_secs(8), 20), Some(20.0 / 6.0));
+        assert_eq!(w.update(t0 + Duration::from_secs(10), 20), Some(10.0 / 6.0));
+    }
+
+    #[test]
+    fn windowed_rate_restarts_after_gap_or_reset() {
+        let mut w: WindowedRate<4> = WindowedRate::new();
+        let t0 = Instant::now();
+        w.update(t0, 100);
+        w.update(t0 + Duration::from_secs(2), 120);
+        assert_eq!(
+            w.update(t0 + Duration::from_secs(4), 5),
+            None,
+            "el contador retrocedió"
+        );
+        assert_eq!(w.update(t0 + Duration::from_secs(6), 25), Some(10.0));
+        assert_eq!(
+            w.update(t0 + Duration::from_secs(600), 30),
+            None,
+            "pausa larga"
         );
     }
 }

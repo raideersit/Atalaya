@@ -28,6 +28,7 @@ windows-sys = { version = "0.60", features = [
     "Wdk_Graphics_Direct3D",
     "Win32_Networking_WinSock",
     "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
     "Win32_UI_WindowsAndMessaging",
 ] }
 wmi = "0.18.4"
