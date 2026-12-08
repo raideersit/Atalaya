@@ -1,5 +1,6 @@
 //! Modos de funcionamiento e intervalos de muestreo (docs/ARQUITECTURA.md §5.2).
 
+use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use crate::SourceId;
@@ -59,6 +60,8 @@ impl SourceConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     sources: [SourceConfig; SourceId::COUNT],
+    /// Destinos del ping. Solo direcciones IP: resolver nombres bloquearía el hilo recolector.
+    pub ping_hosts: Vec<IpAddr>,
 }
 
 impl Config {
@@ -82,7 +85,20 @@ impl Default for Config {
         sources[SourceId::Network.index()] = SourceConfig::new(Some(1), Some(5), None);
         sources[SourceId::Gpu.index()] = SourceConfig::new(Some(1), Some(5), None);
         sources[SourceId::Thermal.index()] = SourceConfig::new(Some(2), Some(5), None);
-        Self { sources }
+        sources[SourceId::Ping.index()] = SourceConfig::new(Some(5), Some(5), None);
+        sources[SourceId::AppFps.index()] = SourceConfig::new(Some(1), Some(5), None);
+        // Módulo opcional: solo se activa a petición del usuario (CLAUDE.md, presupuesto).
+        sources[SourceId::GameFps.index()] = SourceConfig {
+            enabled: false,
+            ..SourceConfig::new(Some(1), None, None)
+        };
+        Self {
+            sources,
+            ping_hosts: vec![
+                IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)),
+                IpAddr::V4(Ipv4Addr::new(8, 8, 8, 8)),
+            ],
+        }
     }
 }
 
@@ -110,6 +126,19 @@ mod tests {
         );
         assert_eq!(thermal.interval(Mode::Background), None);
         assert_eq!(c.get(SourceId::Gpu).interval(Mode::Background), None);
+        assert_eq!(
+            c.get(SourceId::Ping).interval(Mode::Visible),
+            Some(Duration::from_secs(5))
+        );
+        assert_eq!(c.ping_hosts.len(), 2);
+    }
+
+    #[test]
+    fn game_fps_is_off_by_default() {
+        let c = Config::default();
+        for m in [Mode::Visible, Mode::Compact, Mode::Background] {
+            assert_eq!(c.get(SourceId::GameFps).interval(m), None);
+        }
     }
 
     #[test]

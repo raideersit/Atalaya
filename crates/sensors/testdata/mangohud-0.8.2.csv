@@ -1,0 +1,6 @@
+os,cpu,gpu,ram,kernel,driver,cpuscheduler
+Linux,Generic CPU,Generic GPU,8000000,6.0.0,,schedutil
+fps,frametime,cpu_load,cpu_power,gpu_load,cpu_temp,gpu_temp,gpu_core_clock,gpu_mem_clock,gpu_vram_used,gpu_power,ram_used,swap_used,process_rss,cpu_mhz,elapsed
+59.8184,16.7173,10.8911,0.1556,13,33,32,400,6,0.441475,65,2.93667,1.15942,0,1675,100800730
+57.8115,17.2976,10.8911,0.1556,13,33,32,400,6,0.441475,65,2.93667,1.15942,0,1675,201006483
+62.4623,16.0096,10.8911,0.1556,13,33,32,400,6,0.441475,65,2.93667,1.15942,0,1675,301277327

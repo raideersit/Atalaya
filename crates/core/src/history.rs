@@ -22,6 +22,10 @@ pub struct History {
     pub gpu: Series,
     /// Temperatura de CPU, °C.
     pub cpu_temp: Series,
+    /// Latencia del primer host de ping, ms. Un envío perdido se guarda como `NaN`.
+    pub ping: Series,
+    /// FPS del juego seguido (módulo opcional).
+    pub game_fps: Series,
 }
 
 fn val<T: Into<f64>>(v: Option<T>) -> f32 {
@@ -54,6 +58,13 @@ impl History {
         }
         if sampled.contains(SourceId::Thermal) {
             self.cpu_temp.push(val(s.cpu.temp_c));
+        }
+        if sampled.contains(SourceId::Ping) {
+            self.ping
+                .push(val(s.ping.first().and_then(|p| p.latency_ms)));
+        }
+        if sampled.contains(SourceId::GameFps) {
+            self.game_fps.push(val(s.fps.game));
         }
     }
 }

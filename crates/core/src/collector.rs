@@ -83,6 +83,16 @@ fn lock(m: &Mutex<State>) -> MutexGuard<'_, State> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Avisa a las fuentes que dejan de consultarse en `mode` para que liberen lo caro (un proceso,
+/// por ejemplo). Se llama tras cada cambio de modo o de configuración; `idle()` es idempotente.
+fn idle_unscheduled(sources: &mut [Box<dyn Source>], config: &Config, mode: Mode) {
+    for s in sources.iter_mut() {
+        if config.get(s.id()).interval(mode).is_none() {
+            s.idle();
+        }
+    }
+}
+
 fn run(
     mut sources: Vec<Box<dyn Source>>,
     mut config: Config,
@@ -141,6 +151,7 @@ fn run(
             Some(Command::SetMode(m)) => {
                 mode = m;
                 sched.reset();
+                idle_unscheduled(&mut sources, &config, mode);
             }
             Some(Command::SetConfig(c)) => {
                 config = *c;
@@ -151,6 +162,7 @@ fn run(
                     }
                 }
                 sched.reset();
+                idle_unscheduled(&mut sources, &config, mode);
                 let mut st = lock(&shared);
                 st.snapshot.clone_from(&work);
             }
@@ -170,6 +182,7 @@ mod tests {
     struct Fake {
         calls: Arc<AtomicUsize>,
         present: bool,
+        idles: Arc<AtomicUsize>,
     }
 
     impl Source for Fake {
@@ -182,6 +195,9 @@ mod tests {
         fn sample(&mut self, _: Instant, out: &mut Snapshot) {
             let n = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
             out.cpu.usage = Some(n as f32);
+        }
+        fn idle(&mut self) {
+            self.idles.fetch_add(1, Ordering::SeqCst);
         }
     }
 
@@ -213,6 +229,7 @@ mod tests {
             vec![Box::new(Fake {
                 calls: Arc::clone(&calls),
                 present: true,
+                idles: Arc::default(),
             })],
             fast_config(),
             Mode::Visible,
@@ -234,6 +251,7 @@ mod tests {
             vec![Box::new(Fake {
                 calls: Arc::clone(&calls),
                 present: false,
+                idles: Arc::default(),
             })],
             fast_config(),
             Mode::Visible,
@@ -254,6 +272,7 @@ mod tests {
             vec![Box::new(Fake {
                 calls: Arc::clone(&calls),
                 present: true,
+                idles: Arc::default(),
             })],
             cfg,
             Mode::Visible,
@@ -282,6 +301,7 @@ mod tests {
             vec![Box::new(Fake {
                 calls: Arc::clone(&calls),
                 present: true,
+                idles: Arc::default(),
             })],
             fast_config(),
             Mode::Visible,
@@ -296,5 +316,31 @@ mod tests {
         let n = calls.load(Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(calls.load(Ordering::SeqCst), n);
+    }
+
+    #[test]
+    fn idle_is_called_when_a_source_stops_being_scheduled() {
+        let idles = Arc::new(AtomicUsize::new(0));
+        let mut cfg = fast_config();
+        cfg.get_mut(SourceId::Cpu).background = None;
+        let c = Collector::start(
+            vec![Box::new(Fake {
+                calls: Arc::default(),
+                present: true,
+                idles: Arc::clone(&idles),
+            })],
+            cfg.clone(),
+            Mode::Visible,
+            |_| {},
+        )
+        .unwrap();
+        // Pasa a segundo plano, donde la fuente no tiene intervalo.
+        c.set_mode(Mode::Background);
+        wait_for(|| idles.load(Ordering::SeqCst) == 1);
+        // Volver a visible no la duerme; desactivarla sí.
+        c.set_mode(Mode::Visible);
+        cfg.get_mut(SourceId::Cpu).enabled = false;
+        c.set_config(cfg);
+        wait_for(|| idles.load(Ordering::SeqCst) == 2);
     }
 }

@@ -1,4 +1,5 @@
-use atalaya_core::{Collector, Config, GpuPower, Mode, Snapshot};
+use atalaya_core::{Collector, Config, FrameCounter, GpuPower, Mode, Snapshot, SourceId};
+use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, SharedString};
 
 slint::include_modules!();
@@ -64,8 +65,27 @@ fn render(s: &Snapshot) -> String {
             )
         }))
         .collect();
+    let ms = |v: Option<f32>| v.map_or("N/D".to_owned(), |x| format!("{x:.0} ms"));
+    let ping: Vec<String> = s
+        .ping
+        .iter()
+        .map(|p| {
+            format!(
+                "{} {} (jitter {}, pérdida {})",
+                p.host,
+                ms(p.latency_ms),
+                ms(p.jitter_ms),
+                p.loss_pct.map_or("N/D".to_owned(), |x| format!("{x:.0} %"))
+            )
+        })
+        .collect();
+    let fps = |v: Option<f32>| v.map_or("N/D".to_owned(), |x| format!("{x:.1}"));
+    let game = match (s.fps.game, s.fps.game_name.as_deref()) {
+        (Some(f), Some(n)) => format!("  juego {n}: {f:.0} FPS"),
+        _ => String::new(),
+    };
     format!(
-        "CPU {}  ({freq} media, {})\nNúcleos: {}\nRAM {} / {}  (disponible {})\nSwap {} / {}\nDisco  lectura {}  escritura {}\nRed  bajada {}  subida {}{gpus}\nSensores: {}",
+        "CPU {}  ({freq} media, {})\nNúcleos: {}\nRAM {} / {}  (disponible {})\nSwap {} / {}\nDisco  lectura {}  escritura {}\nRed  bajada {}  subida {}{gpus}\nSensores: {}\nPing: {}\nFPS Atalaya {}{game}",
         pct(s.cpu.usage),
         temp(s.cpu.temp_c),
         if cores.is_empty() { "N/D".to_owned() } else { cores.join("  ") },
@@ -79,6 +99,8 @@ fn render(s: &Snapshot) -> String {
         rate(s.net.down_bps),
         rate(s.net.up_bps),
         if others.is_empty() { "N/D".to_owned() } else { others.join("  ") },
+        if ping.is_empty() { "N/D".to_owned() } else { ping.join("  ") },
+        fps(s.fps.app),
     )
 }
 
@@ -103,22 +125,39 @@ fn main() -> Result<(), slint::PlatformError> {
     let window = MainWindow::new()?;
     window.set_text(SharedString::from("Detectando sensores…"));
 
+    // FPS propios: el renderizador por software de Slint no avisa de cada cuadro, pero cada
+    // cuadro que dibuja responde a un `RedrawRequested` de winit. Se cuentan ahí, sin alterar nada.
+    let frames = FrameCounter::default();
+    {
+        let frames = frames.clone();
+        window.window().on_winit_window_event(move |_, event| {
+            if matches!(event, WindowEvent::RedrawRequested) {
+                frames.tick();
+            }
+            EventResult::Propagate
+        });
+    }
+
+    // `--game-fps` activa el módulo opcional de FPS de juegos (apagado por defecto). Hasta que
+    // exista la configuración en la interfaz (Fase 5), es la única forma de encenderlo.
+    let mut config = Config::default();
+    if std::env::args().any(|a| a == "--game-fps") {
+        config.get_mut(SourceId::GameFps).enabled = true;
+    }
+    let mut sources = atalaya_sensors::default_sources(&config);
+    sources.push(frames.source());
+
     // El recolector se despierta solo cuando toca; la interfaz se actualiza solo cuando hay datos nuevos.
     let weak = window.as_weak();
-    let _collector = Collector::start(
-        atalaya_sensors::default_sources(),
-        Config::default(),
-        mode,
-        move |snap| {
-            let text = render(snap);
-            let weak = weak.clone();
-            let _ = slint::invoke_from_event_loop(move || {
-                if let Some(w) = weak.upgrade() {
-                    w.set_text(SharedString::from(text));
-                }
-            });
-        },
-    )
+    let _collector = Collector::start(sources, config, mode, move |snap| {
+        let text = render(snap);
+        let weak = weak.clone();
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(w) = weak.upgrade() {
+                w.set_text(SharedString::from(text));
+            }
+        });
+    })
     .map_err(|e| slint::PlatformError::Other(e.to_string()))?;
 
     window.run()
