@@ -17,3 +17,28 @@ slint-build = "1"
 
 [dev-dependencies]
 i-slint-backend-testing = "1.19.1"
+
+# Paquete RPM (Fedora): `cargo generate-rpm -p crates/app` desde la raíz del workspace.
+# Las dependencias se declaran a mano porque no hay rpmbuild para calcularlas: son las
+# bibliotecas que enlaza el binario (fontconfig, freetype, harfbuzz, glib2) y las que Slint carga
+# en ejecución (libxkbcommon, libwayland-client).
+[package.metadata.generate-rpm]
+name = "atalaya"
+summary = "Panel de rendimiento de bajo consumo"
+# La licencia aún no está decidida: mientras tanto, todos los derechos reservados.
+# Cambiar al elegirla (docs/FASE7.md).
+license = "Proprietary"
+url = "https://github.com/raideersit/Atalaya"
+assets = [
+    { source = "target/release/atalaya", dest = "/usr/bin/atalaya", mode = "755" },
+    { source = "packaging/linux/atalaya.desktop", dest = "/usr/share/applications/atalaya.desktop", mode = "644" },
+    { source = "packaging/linux/atalaya.svg", dest = "/usr/share/icons/hicolor/scalable/apps/atalaya.svg", mode = "644" },
+]
+
+[package.metadata.generate-rpm.requires]
+fontconfig = "*"
+freetype = "*"
+harfbuzz = "*"
+glib2 = "*"
+libxkbcommon = "*"
+libwayland-client = "*"

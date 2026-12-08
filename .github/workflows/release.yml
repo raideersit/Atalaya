@@ -1,0 +1,87 @@
+name: Paquetes
+
+# Genera el RPM (Fedora), la AppImage y el instalador de Windows. Cada uno se compila en el
+# entorno donde debe funcionar: el binario exige la glibc del sistema que lo compila, así que el
+# RPM se hace en Fedora y la AppImage en Ubuntu 22.04 (la distro más antigua que se soporta).
+# Se ejecuta a mano (Actions → Paquetes → Run workflow), al cambiar el empaquetado en un PR y al
+# subir una etiqueta v*. Los paquetes quedan como artefactos de la ejecución.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - "scripts/package-linux.sh"
+      - ".github/workflows/release.yml"
+      - "crates/app/Cargo.toml"
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rpm:
+    name: RPM (Fedora)
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Dependencias
+        run: dnf install -y git gcc pkgconf-pkg-config fontconfig-devel libxkbcommon-devel rust cargo rpm
+      - uses: actions/checkout@v4
+      - name: Herramienta de RPM
+        run: cargo install cargo-generate-rpm --locked
+      - name: Generar el RPM
+        run: PATH="$HOME/.cargo/bin:$PATH" scripts/package-linux.sh rpm
+      - name: Comprobar el RPM
+        run: |
+          rpm -qpi dist/atalaya-*.rpm
+          rpm -qpl dist/atalaya-*.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atalaya-rpm
+          path: dist/*.rpm
+
+  appimage:
+    name: AppImage (Ubuntu 22.04)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev pkg-config libfuse2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: appimagetool
+        run: |
+          mkdir -p "$HOME/.local/share/atalaya-tools"
+          curl -fsSL -o "$HOME/.local/share/atalaya-tools/appimagetool-x86_64.AppImage" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$HOME/.local/share/atalaya-tools/appimagetool-x86_64.AppImage"
+      - name: Generar la AppImage
+        run: scripts/package-linux.sh appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atalaya-appimage
+          path: dist/*.AppImage
+
+  windows:
+    name: Instalador (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilar
+        run: cargo build --release -p atalaya
+      - name: NSIS
+        run: choco install nsis -y --no-progress
+      - name: Generar el instalador
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches.Groups[1].Value
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DVERSION=$v" packaging\windows\atalaya.nsi
+          Get-ChildItem dist | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atalaya-windows-instalador
+          path: dist/*.exe

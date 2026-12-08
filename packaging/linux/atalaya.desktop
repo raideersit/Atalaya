@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Atalaya
+GenericName=Monitor de rendimiento
+Comment=Panel de rendimiento de bajo consumo: CPU, RAM, GPU, temperaturas, red, ping y FPS
+Exec=atalaya
+Icon=atalaya
+Terminal=false
+Categories=System;Monitor;
+Keywords=rendimiento;cpu;gpu;ram;temperatura;ping;fps;monitor;
+StartupWMClass=atalaya
