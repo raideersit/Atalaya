@@ -15,5 +15,8 @@ pub use history::{History, Series, HISTORY_LEN};
 pub use rate::{cpu_usage, CpuTimes, RateCalc, MAX_GAP};
 pub use ring::RingBuffer;
 pub use scheduler::{Scheduler, SourceSet, SLACK};
-pub use snapshot::{Core, Cpu, Disk, Memory, Net, Snapshot};
+pub use snapshot::{
+    Core, Cpu, Disk, Fan, Gpu, GpuPower, GpuVendor, Memory, Net, Snapshot, TempKind, TempSensor,
+    Thermal,
+};
 pub use source::{Cost, Source, SourceId};

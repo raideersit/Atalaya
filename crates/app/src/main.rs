@@ -1,4 +1,4 @@
-use atalaya_core::{Collector, Config, Mode, Snapshot};
+use atalaya_core::{Collector, Config, GpuPower, Mode, Snapshot};
 use slint::{ComponentHandle, SharedString};
 
 slint::include_modules!();
@@ -24,10 +24,50 @@ fn render(s: &Snapshot) -> String {
             format!("{} MHz", f.iter().sum::<u32>() / f.len() as u32)
         }
     };
+    let temp = |v: Option<f32>| v.map_or("N/D".to_owned(), |x| format!("{x:.0} °C"));
     let cores: Vec<String> = s.cpu.cores.iter().map(|c| pct(c.usage)).collect();
+    let gpus: String = s
+        .gpus
+        .iter()
+        .map(|g| {
+            if g.power == GpuPower::Suspended {
+                return format!("\nGPU {}: en reposo", g.name);
+            }
+            let mem = match (g.vram_used, g.vram_total) {
+                (Some(u), Some(t)) => format!("VRAM {} / {}", mb(Some(u)), mb(Some(t))),
+                _ => "VRAM N/D".to_owned(),
+            };
+            let shared = match g.shared_used {
+                Some(u) => format!("  compartida {}", mb(Some(u))),
+                None => String::new(),
+            };
+            format!(
+                "\nGPU {}: {}  {mem}{shared}  {}  {}",
+                g.name,
+                pct(g.usage),
+                temp(g.temp_c),
+                g.freq_mhz.map_or("N/D".to_owned(), |f| format!("{f} MHz")),
+            )
+        })
+        .collect();
+    let others: Vec<String> = s
+        .thermal
+        .sensors
+        .iter()
+        .filter(|t| t.kind != atalaya_core::TempKind::Cpu)
+        .map(|t| format!("{} {}", t.label, temp(t.temp_c)))
+        .chain(s.thermal.fans.iter().map(|f| {
+            format!(
+                "{} {}",
+                f.label,
+                f.rpm.map_or("N/D".to_owned(), |r| format!("{r} RPM"))
+            )
+        }))
+        .collect();
     format!(
-        "CPU {}  ({freq} media)\nNúcleos: {}\nRAM {} / {}  (disponible {})\nSwap {} / {}\nDisco  lectura {}  escritura {}\nRed  bajada {}  subida {}",
+        "CPU {}  ({freq} media, {})\nNúcleos: {}\nRAM {} / {}  (disponible {})\nSwap {} / {}\nDisco  lectura {}  escritura {}\nRed  bajada {}  subida {}{gpus}\nSensores: {}",
         pct(s.cpu.usage),
+        temp(s.cpu.temp_c),
         if cores.is_empty() { "N/D".to_owned() } else { cores.join("  ") },
         mb(s.memory.used),
         mb(s.memory.total),
@@ -38,6 +78,7 @@ fn render(s: &Snapshot) -> String {
         rate(s.disk.write_bps),
         rate(s.net.down_bps),
         rate(s.net.up_bps),
+        if others.is_empty() { "N/D".to_owned() } else { others.join("  ") },
     )
 }
 

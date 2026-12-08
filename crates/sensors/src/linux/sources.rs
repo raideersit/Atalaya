@@ -18,13 +18,13 @@ pub fn sources() -> Vec<Box<dyn Source>> {
 }
 
 /// Archivo de `/proc` o sysfs abierto una vez, con búfer propio reutilizable.
-struct ProcFile {
+pub(super) struct ProcFile {
     file: File,
     buf: Vec<u8>,
 }
 
 impl ProcFile {
-    fn open(path: &str, capacity: usize) -> Option<Self> {
+    pub(super) fn open(path: &str, capacity: usize) -> Option<Self> {
         Some(Self {
             file: File::open(path).ok()?,
             buf: vec![0; capacity],
@@ -33,7 +33,7 @@ impl ProcFile {
 
     /// Relee desde el principio. Las líneas que importan van primero, así que basta un búfer
     /// acotado aunque el archivo sea mayor.
-    fn read(&mut self) -> Option<&str> {
+    pub(super) fn read(&mut self) -> Option<&str> {
         let n = self.file.read_at(&mut self.buf, 0).ok()?;
         std::str::from_utf8(&self.buf[..n]).ok()
     }

@@ -8,8 +8,10 @@ publish.workspace = true
 
 [dependencies]
 atalaya-core = { path = "../core" }
+nvml-wrapper = { version = "0.13.0", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
 windows-sys = { version = "0.60", features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -23,4 +25,6 @@ windows-sys = { version = "0.60", features = [
     "Win32_NetworkManagement_Ndis",
     "Wdk_System_SystemInformation",
     "Win32_System_Performance",
+    "Wdk_Graphics_Direct3D",
 ] }
+wmi = "0.18.4"

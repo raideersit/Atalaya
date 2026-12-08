@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use crate::Snapshot;
 
-/// Fuentes de la Fase 2. Se agregan más (GPU, térmico, ping, FPS) en las fases siguientes.
+/// Fuentes de métricas. Se agregan más (ping, FPS) en la Fase 4.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SourceId {
     /// Uso total de CPU.
@@ -14,16 +14,22 @@ pub enum SourceId {
     Memory,
     Disk,
     Network,
+    /// Uso, memoria, temperatura, frecuencia y ventilador de cada GPU.
+    Gpu,
+    /// Temperaturas (CPU, disco, placa) y ventiladores que expone el sistema.
+    Thermal,
 }
 
 impl SourceId {
-    pub const COUNT: usize = 5;
+    pub const COUNT: usize = 7;
     pub const ALL: [SourceId; Self::COUNT] = [
         SourceId::Cpu,
         SourceId::CpuCores,
         SourceId::Memory,
         SourceId::Disk,
         SourceId::Network,
+        SourceId::Gpu,
+        SourceId::Thermal,
     ];
 
     pub const fn index(self) -> usize {
@@ -37,11 +43,13 @@ impl SourceId {
             SourceId::Memory => "memory",
             SourceId::Disk => "disk",
             SourceId::Network => "network",
+            SourceId::Gpu => "gpu",
+            SourceId::Thermal => "thermal",
         }
     }
 }
 
-/// Coste aproximado de una muestra. Las fuentes caras (GPU, térmico) entrarán con la Fase 3.
+/// Coste aproximado de una muestra.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cost {
     Cheap,

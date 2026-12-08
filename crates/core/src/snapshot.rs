@@ -12,6 +12,9 @@ pub struct Snapshot {
     pub memory: Memory,
     pub disk: Disk,
     pub net: Net,
+    /// Una entrada por GPU detectada. Vacío si no hay ninguna o la fuente no existe.
+    pub gpus: Vec<Gpu>,
+    pub thermal: Thermal,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -20,6 +23,8 @@ pub struct Cpu {
     pub usage: Option<f32>,
     /// Un elemento por núcleo lógico. Vacío hasta que `CpuCores` se detecta.
     pub cores: Vec<Core>,
+    /// Temperatura del paquete o del die en °C. La escribe la fuente `Thermal`.
+    pub temp_c: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -54,9 +59,96 @@ pub struct Net {
     pub up_bps: Option<f64>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GpuVendor {
+    Amd,
+    Nvidia,
+    Intel,
+    #[default]
+    Other,
+}
+
+/// Estado de energía de la GPU. Una GPU dedicada en reposo (runtime suspend) no se consulta:
+/// leerla la despertaría y la app alteraría el consumo que mide.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GpuPower {
+    #[default]
+    Unknown,
+    Active,
+    Suspended,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Gpu {
+    /// Nombre legible. Se fija al detectar el hardware.
+    pub name: String,
+    pub vendor: GpuVendor,
+    pub power: GpuPower,
+    /// Uso del motor principal, 0–100.
+    pub usage: Option<f32>,
+    /// Memoria dedicada (VRAM), en bytes.
+    pub vram_used: Option<u64>,
+    pub vram_total: Option<u64>,
+    /// Memoria del sistema que usa la GPU (GTT en Linux, memoria compartida en Windows), en bytes.
+    /// En una GPU integrada es la cifra importante: su VRAM reservada suele ser pequeña.
+    pub shared_used: Option<u64>,
+    pub shared_total: Option<u64>,
+    pub temp_c: Option<f32>,
+    /// Frecuencia actual del núcleo gráfico.
+    pub freq_mhz: Option<u32>,
+    pub fan_rpm: Option<u32>,
+    /// Velocidad del ventilador en % (NVML no siempre da RPM).
+    pub fan_pct: Option<f32>,
+}
+
+impl Gpu {
+    /// Vuelve a N/D las lecturas y conserva la identidad (nombre, fabricante y totales).
+    pub fn clear_readings(&mut self) {
+        self.power = GpuPower::Unknown;
+        self.usage = None;
+        self.vram_used = None;
+        self.shared_used = None;
+        self.temp_c = None;
+        self.freq_mhz = None;
+        self.fan_rpm = None;
+        self.fan_pct = None;
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TempKind {
+    Cpu,
+    Disk,
+    /// Placa base, chipset o controlador de ventiladores.
+    Board,
+    #[default]
+    Other,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TempSensor {
+    /// Etiqueta legible ("k10temp Tctl", "nvme Composite"). Se fija al detectar.
+    pub label: String,
+    pub kind: TempKind,
+    pub temp_c: Option<f32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Fan {
+    pub label: String,
+    pub rpm: Option<u32>,
+}
+
+/// Sensores de temperatura y ventiladores que no pertenecen a una GPU (las GPU llevan los suyos).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Thermal {
+    pub sensors: Vec<TempSensor>,
+    pub fans: Vec<Fan>,
+}
+
 impl Snapshot {
     /// Vuelve a "N/D" los campos de una fuente (por ejemplo, al desactivarla).
-    /// Conserva el tamaño del vector de núcleos para no reasignar.
+    /// Conserva el tamaño de los vectores y las etiquetas para no reasignar.
     pub fn clear(&mut self, id: SourceId) {
         match id {
             SourceId::Cpu => self.cpu.usage = None,
@@ -68,6 +160,62 @@ impl Snapshot {
             SourceId::Memory => self.memory = Memory::default(),
             SourceId::Disk => self.disk = Disk::default(),
             SourceId::Network => self.net = Net::default(),
+            SourceId::Gpu => self.gpus.iter_mut().for_each(Gpu::clear_readings),
+            SourceId::Thermal => {
+                self.cpu.temp_c = None;
+                self.thermal
+                    .sensors
+                    .iter_mut()
+                    .for_each(|t| t.temp_c = None);
+                self.thermal.fans.iter_mut().for_each(|f| f.rpm = None);
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clearing_gpu_keeps_identity() {
+        let mut s = Snapshot::default();
+        s.gpus.push(Gpu {
+            name: "Radeon".into(),
+            vendor: GpuVendor::Amd,
+            power: GpuPower::Active,
+            usage: Some(12.0),
+            vram_total: Some(512),
+            vram_used: Some(100),
+            ..Default::default()
+        });
+        s.clear(SourceId::Gpu);
+        let g = &s.gpus[0];
+        assert_eq!(g.name, "Radeon");
+        assert_eq!(g.vram_total, Some(512));
+        assert_eq!(
+            (g.usage, g.vram_used, g.power),
+            (None, None, GpuPower::Unknown)
+        );
+    }
+
+    #[test]
+    fn clearing_thermal_keeps_labels() {
+        let mut s = Snapshot::default();
+        s.cpu.temp_c = Some(50.0);
+        s.thermal.sensors.push(TempSensor {
+            label: "nvme".into(),
+            kind: TempKind::Disk,
+            temp_c: Some(30.0),
+        });
+        s.thermal.fans.push(Fan {
+            label: "fan1".into(),
+            rpm: Some(0),
+        });
+        s.clear(SourceId::Thermal);
+        assert_eq!(s.cpu.temp_c, None);
+        assert_eq!(s.thermal.sensors[0].label, "nvme");
+        assert_eq!(s.thermal.sensors[0].temp_c, None);
+        assert_eq!(s.thermal.fans[0].rpm, None);
     }
 }

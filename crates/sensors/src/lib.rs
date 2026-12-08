@@ -7,10 +7,14 @@ use atalaya_core::Source;
 
 #[cfg(any(target_os = "linux", test))]
 mod linux;
+#[cfg(any(target_os = "linux", windows))]
+mod nvml;
+#[cfg(any(windows, test))]
+mod win_math;
 #[cfg(windows)]
 mod windows;
 
-/// Fuentes de métricas base disponibles en el sistema actual. Cada una decide en `probe()` si
+/// Fuentes de métricas disponibles en el sistema actual. Cada una decide en `probe()` si
 /// existe en este equipo.
 pub fn default_sources() -> Vec<Box<dyn Source>> {
     #[cfg(target_os = "linux")]
