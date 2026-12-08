@@ -4,10 +4,10 @@
 
 ## Qué hay
 - **`scripts/package-linux.sh [rpm|appimage|all]`**: compila en release y genera en `dist/` el RPM y/o la AppImage.
-- **RPM** (`cargo-generate-rpm`, configurado en `crates/app/Cargo.toml`): instala `/usr/bin/atalaya`, el `.desktop` y el icono en `hicolor/scalable`. Las dependencias las calcula la herramienta leyendo el binario (fontconfig, freetype, harfbuzz, glib2, glibc ≥ 2.39…) y se añaden a mano `libxkbcommon` y `libwayland-client`, que Slint carga en ejecución.
+- **RPM** (`cargo-generate-rpm`, configurado en `crates/app/Cargo.toml`): instala `/usr/bin/atalaya`, el `.desktop` y el icono en 8 tamaños (16 a 512 px) de `hicolor`. Las dependencias las calcula la herramienta leyendo el binario (fontconfig, freetype, harfbuzz, glib2, glibc ≥ 2.39…) y se añaden a mano `libxkbcommon` y `libwayland-client`, que Slint carga en ejecución.
 - **AppImage** (`appimagetool`): un solo archivo con el binario, el icono y el `.desktop`.
 - **Instalador de Windows** (`packaging/windows/atalaya.nsi`, NSIS): instala **solo para el usuario actual** en `%LOCALAPPDATA%\Programs\Atalaya`, **sin administrador**, con acceso directo en el menú Inicio, entrada en *Aplicaciones* y desinstalador. No borra las preferencias.
-- **Icono** (`packaging/linux/atalaya.svg`, y su `.ico` para Windows) y **`atalaya.desktop`** (válido según `desktop-file-validate`).
+- **Icono** (una torre de vigilancia con un pulso, elegido por el usuario; imagen original en `packaging/icon/`, tamaños PNG y `.ico` generados con `scripts/make-icons.sh`, que quita el fondo blanco) y **`atalaya.desktop`** (válido según `desktop-file-validate`).
 - **CI `Paquetes`** (`.github/workflows/release.yml`): genera cada paquete en su entorno. Se lanza a mano, al cambiar el empaquetado en un PR y con etiquetas `v*`; los paquetes quedan como artefactos.
 - **`docs/PRUEBAS-MANUALES.md`**: lista de comprobación para Fedora y para el equipo con Windows 10.
 

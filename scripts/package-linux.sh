@@ -27,7 +27,8 @@ rm -rf dist/AppDir
 mkdir -p dist/AppDir/usr/bin
 cp target/release/atalaya dist/AppDir/usr/bin/atalaya
 cp packaging/linux/atalaya.desktop dist/AppDir/atalaya.desktop
-cp packaging/linux/atalaya.svg dist/AppDir/atalaya.svg
+cp packaging/linux/icons/atalaya-256.png dist/AppDir/atalaya.png
+cp packaging/linux/icons/atalaya-256.png dist/AppDir/.DirIcon
 ln -s usr/bin/atalaya dist/AppDir/AppRun
 rm -f dist/Atalaya-*.AppImage
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" dist/AppDir "dist/Atalaya-$VERSION-x86_64.AppImage"

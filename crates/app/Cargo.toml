@@ -32,7 +32,14 @@ url = "https://github.com/raideersit/Atalaya"
 assets = [
     { source = "target/release/atalaya", dest = "/usr/bin/atalaya", mode = "755" },
     { source = "packaging/linux/atalaya.desktop", dest = "/usr/share/applications/atalaya.desktop", mode = "644" },
-    { source = "packaging/linux/atalaya.svg", dest = "/usr/share/icons/hicolor/scalable/apps/atalaya.svg", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-16.png", dest = "/usr/share/icons/hicolor/16x16/apps/atalaya.png", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-24.png", dest = "/usr/share/icons/hicolor/24x24/apps/atalaya.png", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-32.png", dest = "/usr/share/icons/hicolor/32x32/apps/atalaya.png", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-48.png", dest = "/usr/share/icons/hicolor/48x48/apps/atalaya.png", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-64.png", dest = "/usr/share/icons/hicolor/64x64/apps/atalaya.png", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-128.png", dest = "/usr/share/icons/hicolor/128x128/apps/atalaya.png", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/atalaya.png", mode = "644" },
+    { source = "packaging/linux/icons/atalaya-512.png", dest = "/usr/share/icons/hicolor/512x512/apps/atalaya.png", mode = "644" },
 ]
 
 [package.metadata.generate-rpm.requires]
