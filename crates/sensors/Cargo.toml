@@ -1,0 +1,37 @@
+[package]
+name = "atalaya-sensors"
+description = "Adaptadores de sensores de Atalaya: uno por sistema operativo (linux/ y windows/)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+atalaya-core = { path = "../core" }
+nvml-wrapper = { version = "0.13.0", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+windows-sys = { version = "0.60", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Power",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Wdk_System_SystemInformation",
+    "Win32_System_Performance",
+    "Wdk_Graphics_Direct3D",
+    "Win32_Networking_WinSock",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_UI_WindowsAndMessaging",
+] }
+wmi = "0.18.4"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.191"
