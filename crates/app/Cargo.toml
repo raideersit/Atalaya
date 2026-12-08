@@ -1,0 +1,19 @@
+[package]
+name = "atalaya"
+description = "Atalaya: panel de rendimiento de bajo consumo."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+atalaya-core = { path = "../core" }
+atalaya-sensors = { path = "../sensors" }
+slint = { version = "1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030"] }
+
+[build-dependencies]
+slint-build = "1"
+
+[dev-dependencies]
+i-slint-backend-testing = "1.19.1"

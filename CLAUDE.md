@@ -1,7 +1,7 @@
-# PerfDash — instrucciones del proyecto
+# Atalaya — instrucciones del proyecto
 
 ## ROL
-Eres un ingeniero de software senior especializado en software de bajo consumo. Vamos a construir "PerfDash", una aplicación de escritorio multiplataforma (Windows 10 y Fedora Linux) que muestra en un solo panel el rendimiento del equipo en tiempo real, consumiendo casi nada de recursos.
+Eres un ingeniero de software senior especializado en software de bajo consumo. Vamos a construir "Atalaya", una aplicación de escritorio multiplataforma (Windows 10 y Fedora Linux) que muestra en un solo panel el rendimiento del equipo en tiempo real, consumiendo casi nada de recursos.
 
 ## QUÉ DEBE MOSTRAR
 - CPU: uso total y por núcleo, frecuencia y temperatura.
@@ -68,11 +68,20 @@ Si una fase falla dos veces seguidas, avísame y sugiere subir un nivel de model
 - **CI:** GitHub Actions compila y corre los tests en Windows y en Linux en cada push. El instalador de Windows se genera en un runner de Windows, no por compilación cruzada desde Linux.
 - **Repo:** se sube a GitHub para clonarlo igual en ambos sistemas. Este `CLAUDE.md` vive en la raíz para que cada sesión parta con las mismas reglas.
 - **Documentos de fase:** el resultado de la Fase 0 se guarda en `docs/ARQUITECTURA.md`. Las fases siguientes agregan sus informes en `docs/`.
+- **Stack (Fase 0):** Rust + Slint con renderizador por software, en lugar de Tauri. Motivo: con WebKitGTK, Tauri se estima en 95–175 MB en Fedora, por encima del límite de 80 MB; Slint se estima en 12–30 MB en un solo proceso. El backend sigue en Rust (`nvml-wrapper`, lectura directa de `/proc` y sysfs en Linux). Detalle en `docs/ARQUITECTURA.md`.
+- **Salvaguarda del stack:** la primera tarea de la Fase 1 es medir una ventana mínima de Slint y otra de Tauri en Fedora y Windows. Si la de Slint pasa de 40 MB o de 0,3 % de un núcleo, se revisa la decisión antes de seguir.
+- **Cómo se mide el presupuesto:** CPU en % de **un núcleo** (convención de `pidstat`; más estricto que el Administrador de tareas), promedio de 5 min. RAM como suma de todos los procesos de la app: PSS en Linux, *private working set* en Windows.
 
 ## RIESGOS YA IDENTIFICADOS
 - En Linux, Tauri usa WebKitGTK. Su proceso web suele pesar más que WebView2 en Windows y puede acercarse al límite de 80 MB de RAM o pasarlo. La Fase 0 debe estimarlo y compararlo con alternativas.
 
 ## ESTADO ACTUAL
-- **Fase en curso:** Fase 0. Aún no empieza.
-- **Punto (a) de la Fase 0 ya respondido:** se ejecuta con Opus 5.5, effort high. No volver a preguntarlo para esta fase.
+- **Fase 0 completada y confirmada** (2026-12-06). Entrega en `docs/ARQUITECTURA.md`.
+- **Fase 1 completada** (2026-12-07). Slint medido en Fedora (0,09 % CPU, 10,2 MB, 0 escrituras) y en Windows 10 (0,02 % CPU, 8,5 MB, 0 escrituras), CI en verde en ambos. Informe en `docs/FASE1.md`. Pendientes menores no bloqueantes: comparar con Tauri y comprobar el aviso de minimizado en KDE/Wayland (riesgo R1).
+- **Fase 2 completada** (2026-12-07): Métricas base. Medida en Windows 10 (0,16 % CPU visible, 13,2 MB) y en Fedora (0,20 % visible, 0,06 % compacto, 11,4 MB, 0 escrituras), dentro del presupuesto. Informe en `docs/FASE2.md`.
+- **Fase 3 completada y confirmada** (2026-12-07): GPU y temperaturas. Implementada en Linux y Windows; verificada y medida en Fedora con la Radeon integrada (0,51 % CPU visible, 0,16 % compacto, 10,5 MB, 0 escrituras). Informe en `docs/FASE3.md`. **Pendiente, a pedido del usuario, para el HP con Windows 10:** probar NVIDIA (NVML) e Intel (D3DKMT), las temperaturas con LibreHardwareMonitor, el riesgo R15 (que Atalaya no despierte la NVIDIA) y medir con `scripts/measure.ps1`. El código de NVIDIA/Intel en Linux solo está probado con un sysfs falso.
+- **Fase 4 completada y confirmada** (2026-12-07): Ping y FPS. Implementada en Linux y Windows; verificada y medida en Fedora (0,55 % CPU visible, 0,16 % compacto, 0,48 % con FPS de juego activo, 10,7 MB, 0 escrituras). Informe en `docs/FASE4.md`. **Pendiente para el HP con Windows 10:** probar el ping de Windows y PresentMon (argumentos de la 2.x, permisos de ETW, coste propio de PresentMon, que no queden sesiones ETW).
+- **Fase 5 completada y confirmada** (2026-12-07): Interfaz del panel. Implementada; verificada y medida en Fedora (KDE/Wayland): 0,82 % CPU visible con 8 tarjetas, 0,13 % compacto, 0,02 % oculta, 12 MB, 0 escrituras. Informe en `docs/FASE5.md`. El riesgo R1 (minimizar en Wayland) se resolvió detectando que el compositor deja de enviar cuadros. **Pendiente para el HP con Windows 10:** la detección de ventana oculta, el tema del sistema y el autodiagnóstico; ping y PresentMon de la Fase 4; NVIDIA, Intel y LibreHardwareMonitor de la Fase 3. **Pendiente sin fecha:** la bandeja del sistema (riesgo R22; evaluar el `SystemTrayIcon` de Slint) y un editor de hosts del ping en la interfaz.
+- **Fase en curso:** Fase 6 – Optimización y medición de consumo. Se ejecuta con Opus 5.5, effort high (punto (a) ya respondido). Perfilada y optimizada en Fedora: visible por defecto 0,73 % → 0,52 % de un núcleo, compacto 0,13 % → 0,05 %, el recolector de 0,30 % a 0,10 % (sensores lentos de temperatura cada 10 s, gráficos con enteros, PSS propio cada 10 s). Informe en `docs/FASE6.md`. **Faltan para cerrarla:** (1) la medición formal con `atalaya-bench` de los cuatro escenarios tras las optimizaciones; (2) repetir la prueba de fuga de memoria completa (25 min; la primera se cortó a los 485 s); (3) perfilar en el HP con Windows 10 con `scripts/profile.ps1` y `scripts/measure.ps1`. El usuario decidió **no** instalar `perf`: la interfaz (80 % del consumo visible, riesgo R23) queda como posible mejora futura.
+- **Pendientes heredados para el HP con Windows 10** (fases 3 a 5): NVIDIA, Intel y LibreHardwareMonitor; ping y PresentMon; detección de ventana oculta, tema del sistema y autodiagnóstico. Sin fecha: bandeja del sistema (R22) y editor de hosts del ping.
 - Al terminar cada fase, actualiza esta sección con la fase completada y la siguiente.
