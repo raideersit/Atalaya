@@ -1,6 +1,6 @@
 # Fase 3 — GPU y temperaturas
 
-**Estado: implementada en Linux y Windows. Verificada y medida en Fedora (AMD). Pendiente: probar NVIDIA e Intel en el HP con Windows 10, y el código de NVIDIA/Intel en Linux sobre hardware real.**
+**Estado: implementada en Linux y Windows. Verificada y medida en Fedora (AMD). Pendiente: probar NVIDIA e Intel en el equipo con Windows 10, y el código de NVIDIA/Intel en Linux sobre hardware real.**
 
 ## Qué hay
 
@@ -79,10 +79,10 @@ La fuente térmica cuesta unos 2,5 ms de CPU cada 2 s (≈ 0,12 % de un núcleo)
 No hace falta corregir nada para cumplir el presupuesto. Si en la Fase 6 se busca margen, la mejora obvia es leer los sensores caros (ACPI, NVMe) con un intervalo propio más largo; está anotado como riesgo R16 en `ARQUITECTURA.md`.
 
 ## Pendiente
-1. **HP con Windows 10 (NVIDIA + Intel UHD)**, todo sin probar:
+1. **Equipo con Windows 10 (NVIDIA + Intel UHD)**, todo sin probar:
    - `cargo run -p atalaya-sensors --example probe`: que aparezcan la NVIDIA (por NVML) y la Intel (por D3DKMT) sin duplicados, y contrastar uso, memoria, temperatura y frecuencia con el Administrador de tareas y con `nvidia-smi`.
    - Con LibreHardwareMonitor corriendo como administrador: temperatura de CPU, disco y ventiladores. Sin LHM: todo N/D, sin errores.
    - **Riesgo R15**: comprobar si consultar NVML o D3DKMT cada segundo impide que la NVIDIA entre en reposo (Optimus). Prueba: sin juegos abiertos, ver en el Administrador de tareas o en HWiNFO si la GPU dedicada pasa a reposo con Atalaya abierto y cerrado. Si la despierta, hay que detectar el estado de energía antes de leerla, como en Linux.
    - Medir con `scripts/measure.ps1` en los tres modos. Con LHM, medir también el CPU de LHM con y sin Atalaya (la consulta WMI se cobra en su proceso).
-2. **Linux con NVIDIA o Intel**: el código existe y está probado con un sysfs falso, pero ningún equipo disponible lo ejecuta de verdad (la HP lleva Windows).
+2. **Linux con NVIDIA o Intel**: el código existe y está probado con un sysfs falso, pero ningún equipo disponible lo ejecuta de verdad (el equipo con Windows 10 solo lleva Windows).
 3. Ventiladores de placa en sobremesa (`nct6775`, `it87`): sin equipo para probarlo.

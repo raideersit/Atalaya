@@ -1,6 +1,6 @@
 # Fase 4 — Ping y FPS
 
-**Estado: implementada en Linux y Windows. Verificada y medida en Fedora. Pendiente: probar el ping de Windows y PresentMon en el HP con Windows 10.**
+**Estado: implementada en Linux y Windows. Verificada y medida en Fedora. Pendiente: probar el ping de Windows y PresentMon en el equipo con Windows 10.**
 
 ## Qué hay
 
@@ -95,7 +95,7 @@ Dentro del presupuesto en todos los escenarios.
 - El registro de MangoHud lo escribe MangoHud en tmpfs, no Atalaya: `write_bytes` de Atalaya sigue en 0.
 
 ## Pendiente
-1. **HP con Windows 10**, todo sin probar:
+1. **Equipo con Windows 10**, todo sin probar:
    - Ping: contrastar con `ping.exe`; probar una IP que no responde (pérdida 100 %) y desconectar la red.
    - PresentMon 2.x: con un juego, con y sin permisos de ETW. Confirmar que los argumentos (`--v1_metrics`, `--no_console_stats`, `--terminate_existing_session`) existen en la versión usada, y que no quedan procesos ni sesiones ETW al cerrar Atalaya (`logman query -ets`).
    - Medir Atalaya con `--game-fps` y, aparte, la CPU del propio PresentMon.
