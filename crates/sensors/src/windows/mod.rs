@@ -7,6 +7,8 @@
 //! - Red: `GetIfEntry2` sobre las interfaces físicas.
 //! - GPU: NVML (NVIDIA) y D3DKMT (resto), ver `gpu.rs`.
 //! - Temperaturas: LibreHardwareMonitor por WMI si está corriendo, ver `thermal.rs`.
+//! - Ping: `IcmpSendEcho2` asíncrono, ver `ping.rs`.
+//! - FPS de juegos (opcional, apagado): PresentMon, ver `presentmon.rs`.
 
 mod cpu;
 mod disk;
@@ -14,11 +16,15 @@ mod freq;
 mod gpu;
 mod memory;
 mod net;
+mod ping;
+mod presentmon;
 mod thermal;
 
-use atalaya_core::Source;
+pub use presentmon::setup_hint;
 
-pub fn sources() -> Vec<Box<dyn Source>> {
+use atalaya_core::{Config, Source};
+
+pub fn sources(config: &Config) -> Vec<Box<dyn Source>> {
     vec![
         Box::new(cpu::Cpu::default()),
         Box::new(cpu::CpuCores::default()),
@@ -27,5 +33,7 @@ pub fn sources() -> Vec<Box<dyn Source>> {
         Box::new(net::Network::default()),
         Box::new(gpu::Gpus::default()),
         Box::new(thermal::Thermal::default()),
+        Box::new(ping::Ping::new(&config.ping_hosts)),
+        Box::new(presentmon::PresentMon::default()),
     ]
 }

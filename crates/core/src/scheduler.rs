@@ -120,12 +120,28 @@ mod tests {
         Duration::from_secs(s)
     }
 
+    /// Fuentes cuyo intervalo en `mode` cumple `f` (las desactivadas no tienen intervalo).
+    fn with_interval(cfg: &Config, mode: Mode, f: impl Fn(Duration) -> bool) -> SourceSet {
+        let mut set = SourceSet::EMPTY;
+        for id in SourceId::ALL {
+            if cfg.get(id).interval(mode).is_some_and(&f) {
+                set.insert(id);
+            }
+        }
+        set
+    }
+
     #[test]
-    fn everything_is_due_on_first_call() {
+    fn everything_enabled_is_due_on_first_call() {
         let mut s = Scheduler::new();
         let now = Instant::now();
-        let due = s.take_due(now, Mode::Visible, &Config::default(), SourceSet::all());
-        assert_eq!(due, SourceSet::all());
+        let cfg = Config::default();
+        let due = s.take_due(now, Mode::Visible, &cfg, SourceSet::all());
+        assert_eq!(due, with_interval(&cfg, Mode::Visible, |_| true));
+        assert!(
+            !due.contains(SourceId::GameFps),
+            "el FPS de juegos viene apagado"
+        );
     }
 
     #[test]
@@ -203,13 +219,10 @@ mod tests {
         let mut s = Scheduler::new();
         s.take_due(t0, Mode::Visible, &cfg, SourceSet::all());
         // Un único despertar por segundo para las fuentes de 1 s; la térmica (2 s) se suma a
-        // ese mismo despertar cada dos segundos, sin uno propio.
-        let mut every_second = SourceSet::EMPTY;
-        for id in SourceId::ALL {
-            if id != SourceId::Thermal {
-                every_second.insert(id);
-            }
-        }
+        // ese mismo despertar cada dos segundos, y el ping (5 s) cada cinco, sin despertares propios.
+        let every_second = with_interval(&cfg, Mode::Visible, |d| d == secs(1));
+        let every_two = with_interval(&cfg, Mode::Visible, |d| d <= secs(2));
+        assert!(every_second.contains(SourceId::Cpu) && !every_second.contains(SourceId::Thermal));
         assert_eq!(
             s.next_wakeup(t0, Mode::Visible, &cfg, SourceSet::all()),
             Some(t0 + secs(1))
@@ -224,8 +237,14 @@ mod tests {
         );
         assert_eq!(
             s.take_due(t0 + secs(2), Mode::Visible, &cfg, SourceSet::all()),
-            SourceSet::all()
+            every_two
         );
+        for t in 3..5 {
+            s.take_due(t0 + secs(t), Mode::Visible, &cfg, SourceSet::all());
+        }
+        assert!(s
+            .take_due(t0 + secs(5), Mode::Visible, &cfg, SourceSet::all())
+            .contains(SourceId::Ping));
     }
 
     #[test]

@@ -15,6 +15,9 @@ pub struct Snapshot {
     /// Una entrada por GPU detectada. Vacío si no hay ninguna o la fuente no existe.
     pub gpus: Vec<Gpu>,
     pub thermal: Thermal,
+    /// Un elemento por host de ping configurado.
+    pub ping: Vec<PingHost>,
+    pub fps: Fps,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -146,6 +149,28 @@ pub struct Thermal {
     pub fans: Vec<Fan>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PingHost {
+    /// Dirección tal como se configuró ("1.1.1.1").
+    pub host: String,
+    /// Tiempo de ida y vuelta de la última respuesta, en ms.
+    pub latency_ms: Option<f32>,
+    /// Variación media entre respuestas consecutivas de la ventana, en ms.
+    pub jitter_ms: Option<f32>,
+    /// % de paquetes sin respuesta en la ventana (últimos envíos).
+    pub loss_pct: Option<f32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Fps {
+    /// Cuadros por segundo que dibuja la interfaz de Atalaya.
+    pub app: Option<f32>,
+    /// FPS del juego seguido por el módulo opcional (PresentMon / MangoHud).
+    pub game: Option<f32>,
+    /// Nombre del programa al que corresponde `game`.
+    pub game_name: Option<String>,
+}
+
 impl Snapshot {
     /// Vuelve a "N/D" los campos de una fuente (por ejemplo, al desactivarla).
     /// Conserva el tamaño de los vectores y las etiquetas para no reasignar.
@@ -168,6 +193,18 @@ impl Snapshot {
                     .iter_mut()
                     .for_each(|t| t.temp_c = None);
                 self.thermal.fans.iter_mut().for_each(|f| f.rpm = None);
+            }
+            SourceId::Ping => {
+                for p in &mut self.ping {
+                    p.latency_ms = None;
+                    p.jitter_ms = None;
+                    p.loss_pct = None;
+                }
+            }
+            SourceId::AppFps => self.fps.app = None,
+            SourceId::GameFps => {
+                self.fps.game = None;
+                self.fps.game_name = None;
             }
         }
     }

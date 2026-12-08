@@ -198,16 +198,12 @@ Ninguna fuente exige administrador o root. Las que solo funcionan con permisos e
 
 El recolector es un único hilo con este ciclo:
 
-1. Espera hasta el próximo tick, un comando de control o una respuesta de ping.
+1. Espera hasta el próximo tick o un comando de control (`recv_timeout` sobre un canal).
 2. Muestrea solo las fuentes a las que les toca en este tick.
 3. Escribe en los búferes circulares.
 4. Si la interfaz está visible, le envía lo que cambió con `slint::invoke_from_event_loop`.
 
-Espera con una sola primitiva por sistema:
-- **Linux**: `poll()` sobre un `eventfd` de control y el socket ICMP, con timeout hasta el próximo tick.
-- **Windows**: `WaitForMultipleObjects` sobre un evento de control y los eventos de `IcmpSendEcho2`.
-
-Así la respuesta de ping despierta al recolector en el momento exacto, sin necesitar otro hilo.
+> **Cambio respecto al diseño de la Fase 0 (Fase 4).** Se había previsto esperar con `poll()` / `WaitForMultipleObjects` para que cada respuesta de ping despertara al recolector en el momento exacto. No hace falta: el tiempo de llegada lo registra el sistema (en Linux, el sello del kernel `SO_TIMESTAMPNS`; en Windows, `IcmpSendEcho2` mide el tiempo él mismo). La respuesta se recoge en la muestra siguiente sin perder precisión, así que no hay despertares extra ni un segundo hilo (§5.3).
 
 **Coalescencia**: todos los intervalos son múltiplos del tick base y están alineados. Hay una sola activación por tick, aunque haya varias fuentes.
 
@@ -230,9 +226,10 @@ Reglas:
 
 ### 5.3 Ping
 
-- Hosts por defecto: `1.1.1.1` y `8.8.8.8`. Configurables.
-- Un paquete ICMP pequeño (carga de 32 bytes) por host cada 5 s.
-- Latencia: tiempo de ida y vuelta medido con reloj monotónico.
+- Hosts por defecto: `1.1.1.1` y `8.8.8.8`. Configurables, solo como direcciones IP: resolver nombres bloquearía el hilo recolector.
+- Un paquete ICMP pequeño (carga de 32 bytes) por host cada 5 s. Sin root ni administrador: socket ICMP `SOCK_DGRAM` en Linux, `IcmpSendEcho2` en Windows.
+- Latencia: en Linux, sello de llegada del kernel (`SO_TIMESTAMPNS`) menos la hora de envío en el mismo reloj; en Windows, el tiempo que mide el propio sistema (resolución de 1 ms). Una respuesta sin sello fiable se descarta sin contarla como pérdida.
+- Lo enviado antes de una suspensión del equipo no se cuenta como pérdida.
 - Jitter: media de la diferencia absoluta entre latencias consecutivas.
 - Pérdida: porcentaje de paquetes sin respuesta dentro de un timeout de 2 s, sobre los últimos 60 envíos (5 min).
 
@@ -282,3 +279,7 @@ No existe una API universal para leer los FPS de otros programas. Esto se repasa
 | R14 | **Las estimaciones de §2 pueden fallar**. | Decisión de stack equivocada. | Medición de ventanas mínimas al inicio de la Fase 1, con criterio de corte (§2.3). |
 | R15 | **GPU dedicada en reposo (Windows, Optimus)**: consultar NVML o D3DKMT cada segundo podría impedir que la NVIDIA entre en reposo. En Linux ya se evita leyendo `runtime_status` antes. | Más consumo de batería por culpa de Atalaya. | Probar en el HP (Fase 3, pendiente). Si la despierta, detectar el estado de energía antes de leerla. |
 | R16 | **Sensores caros por firmware**: en el portátil de Fedora cada lectura de ventilador `hp` cuesta ~1 ms de CPU (ACPI) y cada `nvme` bloquea ~4,6 ms (SMART). | Hasta ~0,12 % de un núcleo y pequeños bloqueos del hilo recolector. | Dentro del presupuesto. Si hace falta margen (Fase 6): intervalo propio más largo para esos sensores. |
+| R17 | **Ahorro de energía del Wi-Fi**: con `power_save` activo (así está el portátil de Fedora), el punto de acceso retiene los paquetes y los entrega en ráfagas; la latencia sale alta, irregular y casi igual para todos los hosts. | La latencia refleja el Wi-Fi, no la red. Es un dato real, pero puede confundir. | Documentarlo en la ayuda del ping (Fase 9). Atalaya no cambia la configuración de red. |
+| R18 | **API inestable de Slint** (`unstable-winit-030`) para contar los cuadros propios: el renderizador por software no tiene aviso de cuadro. | Una actualización de Slint podría romper el contador. | Fijada la versión 1.x en `Cargo.lock`. Si se rompe, los FPS propios quedan en N/D, el resto sigue. |
+| R19 | **Registro de MangoHud en tmpfs**: crece mientras el juego corre (~0,7 MB por hora con `log_interval=500`: 2 filas de ~95 bytes por segundo) y ocupa RAM hasta cerrar sesión. | RAM del sistema, no de Atalaya. | Bajo; documentado. Atalaya no borra archivos del usuario. |
+| R20 | **PresentMon**: sin probar; los argumentos dependen de la versión 2.x, necesita permisos de ETW y gasta CPU propia. La sesión ETW sobrevive si el proceso muere, por eso Atalaya pide cerrarla al detenerlo. | Módulo de FPS sin datos o con coste fuera del presupuesto. | Probar en el HP. Medir el coste de PresentMon aparte del de Atalaya. |
