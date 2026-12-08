@@ -314,6 +314,10 @@ fn main() -> Result<(), slint::PlatformError> {
         .renderer_name("software".into())
         .select()?;
 
+    // Identificador de la aplicación (Wayland/X11): enlaza la ventana con `atalaya.desktop`, de donde
+    // el escritorio toma el icono y el nombre. Sin esto la barra de título muestra un icono genérico.
+    slint::set_xdg_app_id("atalaya")?;
+
     let args = parse_args();
     let path = args.config.clone().or_else(store::default_path);
     let mut settings = path.as_deref().map(store::load).unwrap_or_default();
