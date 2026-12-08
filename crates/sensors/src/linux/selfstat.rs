@@ -4,12 +4,17 @@
 //! Medirse a uno mismo cuesta: leer `smaps_rollup` recorre las páginas del proceso. Por eso la
 //! fuente viene apagada y solo corre cuando el usuario enciende su widget, cada 2 s.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use atalaya_core::{Cost, Snapshot, Source, SourceId, WindowedRate};
 
 use super::parse;
 use super::sources::ProcFile;
+
+/// Cada cuánto se lee el PSS. Leer `smaps_rollup` recorre las páginas del proceso (~140 µs, unas
+/// diez veces lo que cuesta leer `/proc/self/stat`) y la memoria de la app casi no se mueve:
+/// la CPU sigue leyéndose en cada muestra, la RAM cada 10 s.
+const PSS_EVERY: Duration = Duration::from_secs(10);
 
 /// Ticks de reloj por segundo; en Linux es 100 en todas las arquitecturas usuales. Con 100
 /// ticks por segundo, "ticks por segundo" coincide con el % de un núcleo.
@@ -20,6 +25,7 @@ pub(super) struct SelfStat {
     smaps: Option<ProcFile>,
     /// Promedio de las últimas 10 lecturas (~20 s): los ticks avanzan de a 10 ms.
     ticks: WindowedRate<10>,
+    last_pss: Option<Instant>,
 }
 
 impl SelfStat {
@@ -28,6 +34,7 @@ impl SelfStat {
             stat: None,
             smaps: None,
             ticks: WindowedRate::new(),
+            last_pss: None,
         }
     }
 }
@@ -56,16 +63,23 @@ impl Source for SelfStat {
         out.self_stat.cpu_pct = ticks
             .and_then(|t| self.ticks.update(now, t))
             .map(|per_sec| (per_sec * 100.0 / CLK_TCK) as f32);
-        out.self_stat.ram_bytes = self
-            .smaps
-            .as_mut()
-            .and_then(|f| f.read())
-            .and_then(|s| parse::parse_kb_bytes(s, "Pss:"));
+        if self
+            .last_pss
+            .map_or(true, |t| now.saturating_duration_since(t) >= PSS_EVERY)
+        {
+            self.last_pss = Some(now);
+            out.self_stat.ram_bytes = self
+                .smaps
+                .as_mut()
+                .and_then(|f| f.read())
+                .and_then(|s| parse::parse_kb_bytes(s, "Pss:"));
+        }
     }
 
     /// Tras una pausa la referencia vieja no sirve: se vuelve a empezar.
     fn idle(&mut self) {
         self.ticks = WindowedRate::new();
+        self.last_pss = None;
     }
 }
 

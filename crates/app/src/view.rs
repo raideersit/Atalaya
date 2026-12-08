@@ -501,4 +501,40 @@ mod tests {
         assert_eq!(compact_line(&st, |_| false), "Sin widgets activos");
         assert!(!compact_line(&st, |w| w == Widget::Disk).contains("Disco"));
     }
+
+    /// Mide cuánto cuesta preparar las tarjetas con historiales llenos.
+    /// `cargo test --release -p atalaya view::tests::bench -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn bench_build_cards() {
+        let mut st = state_with_data();
+        let mut all = SourceSet::EMPTY;
+        for id in SourceId::ALL {
+            all.insert(id);
+        }
+        let snap = st.snapshot.clone();
+        for i in 0..HISTORY_LEN {
+            let mut s = snap.clone();
+            s.cpu.usage = Some((i % 100) as f32);
+            s.net.down_bps = Some(i as f64 * 1000.0);
+            s.net.up_bps = Some(i as f64 * 500.0);
+            s.disk.read_bps = Some(i as f64 * 10_000.0);
+            s.disk.write_bps = Some(i as f64 * 5_000.0);
+            s.ping[0].latency_ms = Some(10.0 + (i % 30) as f32);
+            st.history.record(all, &s);
+        }
+        let n = 2000;
+        let t = std::time::Instant::now();
+        let mut bytes = 0;
+        for _ in 0..n {
+            let cards = build_cards(&st, |_| true, "");
+            bytes = cards
+                .iter()
+                .map(|c| c.graph.len() + c.graph2.len())
+                .sum::<usize>();
+            std::hint::black_box(&cards);
+        }
+        let per = t.elapsed().as_secs_f64() * 1e6 / n as f64;
+        eprintln!("build_cards (10 tarjetas, historial lleno): {per:.0} µs por llamada; {bytes} bytes de gráficos");
+    }
 }

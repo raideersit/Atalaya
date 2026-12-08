@@ -4,17 +4,30 @@
 //! dejan a la fuente de GPU, que comprueba antes si la tarjeta está en reposo.
 
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use atalaya_core::{Cost, Fan, Snapshot, Source, SourceId, TempKind, TempSensor};
 
 use super::parse;
 use super::sources::ProcFile;
 
+/// Una lectura que tarda más que esto (tiempo de reloj) se considera lenta. En el portátil de
+/// pruebas: ventiladores por ACPI ~1 ms, `acpitz` ~0,5 ms, NVMe ~4,6 ms (comando SMART); los
+/// sensores de CPU y GPU tardan 3–4 µs. Los lentos son el 95 % del coste de esta fuente.
+const SLOW_READ: Duration = Duration::from_micros(250);
+/// Cada cuánto se relee un sensor lento. Ventiladores y temperaturas de disco o placa cambian
+/// despacio: 10 s basta para un monitor y recorta el coste de esta fuente unas cinco veces.
+const SLOW_EVERY: Duration = Duration::from_secs(10);
+
 pub(super) struct Thermal {
     root: PathBuf,
     temps: Vec<ProcFile>,
     fans: Vec<ProcFile>,
+    /// Qué sensores son lentos (misma posición que `temps` y `fans`); se miden en `probe`.
+    temp_slow: Vec<bool>,
+    fan_slow: Vec<bool>,
+    slow_threshold: Duration,
+    last_slow: Option<Instant>,
     /// Posición en `snapshot.thermal.sensors` de la temperatura que se muestra como "CPU".
     cpu: Option<usize>,
 }
@@ -25,9 +38,21 @@ impl Thermal {
             root: root.into(),
             temps: Vec::new(),
             fans: Vec::new(),
+            temp_slow: Vec::new(),
+            fan_slow: Vec::new(),
+            slow_threshold: SLOW_READ,
+            last_slow: None,
             cpu: None,
         }
     }
+}
+
+/// Lee dos veces y devuelve lo que tardó la segunda (la primera calienta cachés) y su valor.
+fn timed_read(f: &mut ProcFile) -> (Duration, Option<String>) {
+    let _ = f.read();
+    let t = Instant::now();
+    let v = f.read().map(str::to_owned);
+    (t.elapsed(), v)
 }
 
 pub(super) fn read_trim(p: &Path) -> Option<String> {
@@ -78,9 +103,11 @@ impl Source for Thermal {
                     continue;
                 };
                 // Un sensor ilegible o con valores imposibles al arrancar no se vuelve a consultar.
-                if f.read().and_then(parse::parse_millideg).is_none() {
+                let (took, v) = timed_read(&mut f);
+                if v.as_deref().and_then(parse::parse_millideg).is_none() {
                     continue;
                 }
+                self.temp_slow.push(took >= self.slow_threshold);
                 let label = read_trim(&chip.join(format!("temp{t}_label")))
                     .unwrap_or_else(|| format!("temp{t}"));
                 if kind == TempKind::Cpu {
@@ -100,9 +127,11 @@ impl Source for Thermal {
                 let Some(mut f) = open(&chip.join(format!("fan{i}_input"))) else {
                     continue;
                 };
-                if f.read().and_then(parse::parse_u64).is_none() {
+                let (took, v) = timed_read(&mut f);
+                if v.as_deref().and_then(parse::parse_u64).is_none() {
                     continue;
                 }
+                self.fan_slow.push(took >= self.slow_threshold);
                 let label = read_trim(&chip.join(format!("fan{i}_label")))
                     .unwrap_or_else(|| format!("fan{i}"));
                 fans.push(Fan {
@@ -118,17 +147,36 @@ impl Source for Thermal {
         !self.temps.is_empty() || !self.fans.is_empty()
     }
 
-    fn sample(&mut self, _: Instant, out: &mut Snapshot) {
-        for (f, s) in self.temps.iter_mut().zip(&mut out.thermal.sensors) {
-            s.temp_c = f.read().and_then(parse::parse_millideg);
+    fn sample(&mut self, now: Instant, out: &mut Snapshot) {
+        // Los sensores lentos se leen cada `SLOW_EVERY`; entre medias se conserva su último valor
+        // (el `Snapshot` persiste entre muestras).
+        let slow_due = self
+            .last_slow
+            .map_or(true, |t| now.saturating_duration_since(t) >= SLOW_EVERY);
+        if slow_due {
+            self.last_slow = Some(now);
         }
-        for (f, fan) in self.fans.iter_mut().zip(&mut out.thermal.fans) {
-            fan.rpm = f
-                .read()
-                .and_then(parse::parse_u64)
-                .and_then(|r| u32::try_from(r).ok());
+        let temps = self.temps.iter_mut().zip(&self.temp_slow);
+        for ((f, &slow), s) in temps.zip(&mut out.thermal.sensors) {
+            if !slow || slow_due {
+                s.temp_c = f.read().and_then(parse::parse_millideg);
+            }
+        }
+        let fans = self.fans.iter_mut().zip(&self.fan_slow);
+        for ((f, &slow), fan) in fans.zip(&mut out.thermal.fans) {
+            if !slow || slow_due {
+                fan.rpm = f
+                    .read()
+                    .and_then(parse::parse_u64)
+                    .and_then(|r| u32::try_from(r).ok());
+            }
         }
         out.cpu.temp_c = self.cpu.and_then(|i| out.thermal.sensors[i].temp_c);
+    }
+
+    /// Tras una pausa los valores lentos guardados ya no son actuales: se relee todo.
+    fn idle(&mut self) {
+        self.last_slow = None;
     }
 }
 
@@ -195,5 +243,55 @@ mod tests {
         let fs = FakeFs::new("hwmon-empty");
         let mut t = Thermal::new(fs.root());
         assert!(!t.probe(&mut Snapshot::default()));
+    }
+
+    #[test]
+    fn slow_sensors_are_read_less_often() {
+        let fs = fake();
+        let mut t = Thermal::new(fs.root());
+        // Umbral cero: todo cuenta como lento (las lecturas de un sysfs falso son instantáneas).
+        t.slow_threshold = Duration::ZERO;
+        let mut s = Snapshot::default();
+        assert!(t.probe(&mut s));
+        let t0 = Instant::now();
+        t.sample(t0, &mut s);
+        assert_eq!(s.thermal.sensors[3].temp_c, Some(35.85));
+
+        // El archivo cambia, pero dentro de los 10 s no se vuelve a leer.
+        fs.file("class/hwmon/hwmon10/temp2_input", "40000");
+        fs.file("class/hwmon/hwmon11/fan2_input", "3000");
+        t.sample(t0 + Duration::from_secs(2), &mut s);
+        assert_eq!(s.thermal.sensors[3].temp_c, Some(35.85), "valor conservado");
+        assert_eq!(s.thermal.fans[1].rpm, Some(2400));
+
+        // Pasado el plazo se relee.
+        t.sample(t0 + SLOW_EVERY, &mut s);
+        assert_eq!(s.thermal.sensors[3].temp_c, Some(40.0));
+        assert_eq!(s.thermal.fans[1].rpm, Some(3000));
+
+        // Tras una pausa (`idle`) se relee en la siguiente muestra aunque no haya pasado el plazo.
+        fs.file("class/hwmon/hwmon10/temp2_input", "41000");
+        t.idle();
+        t.sample(t0 + SLOW_EVERY + Duration::from_secs(1), &mut s);
+        assert_eq!(s.thermal.sensors[3].temp_c, Some(41.0));
+    }
+
+    #[test]
+    fn fast_sensors_are_read_every_time() {
+        let fs = fake();
+        let mut t = Thermal::new(fs.root());
+        // Umbral enorme: nada es lento.
+        t.slow_threshold = Duration::from_secs(3600);
+        let mut s = Snapshot::default();
+        assert!(t.probe(&mut s));
+        let t0 = Instant::now();
+        t.sample(t0, &mut s);
+        fs.file("class/hwmon/hwmon2/temp2_input", "60000");
+        t.sample(t0 + Duration::from_secs(2), &mut s);
+        assert_eq!(
+            s.cpu.temp_c,
+            Some(60.0),
+            "la temperatura de CPU sigue siendo de 2 s"
+        );
     }
 }
