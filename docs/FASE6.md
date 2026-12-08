@@ -1,6 +1,6 @@
 # Fase 6 — Optimización y medición de consumo
 
-**Estado: EN CURSO. Perfilada y optimizada en Fedora (KDE Plasma, Wayland), con el presupuesto cumplido con holgura según la medición por hilo. Faltan, para cerrarla: la medición formal con `atalaya-bench` de los cuatro escenarios, repetir la prueba de fuga de memoria completa y el perfilado en el HP con Windows 10.**
+**Estado: EN CURSO. Perfilada y optimizada en Fedora (KDE Plasma, Wayland), con el presupuesto cumplido con holgura según la medición por hilo. Faltan, para cerrarla: la medición formal con `atalaya-bench` de los cuatro escenarios, repetir la prueba de fuga de memoria completa y el perfilado en el equipo con Windows 10.**
 
 ## Método
 No hay `perf`, `strace` ni `valgrind` en el equipo, así que se perfiló con lo que sí hay y se midió cada hipótesis antes de tocar nada:
@@ -77,7 +77,7 @@ La **interfaz** sigue siendo ~80 % del consumo visible (0,42 % de 0,52 %). Se sa
 - Los despertares de `smithay-clipboard` (~3 por redibujo) dependen de la cadencia de cuadros de Slint; no se pueden reducir sin menos redibujos.
 
 ## Pendiente
-1. **HP con Windows 10**, todo sin probar:
+1. **Equipo con Windows 10**, todo sin probar:
    - Perfilar con `scripts/profile.ps1 -Exe …\atalaya.exe` (y `-Attribute`): por hilo y por widget. **Hipótesis a contrastar**: el widget de temperaturas (LibreHardwareMonitor por WMI, marcado `Cost::Expensive`) y NVML/D3DKMT de la GPU serán los más caros del recolector. Si pasan de ~0,1 %, aplicar la misma idea: leerlos con intervalo propio más largo.
    - Medir los escenarios del presupuesto con `scripts/measure.ps1` y comparar con la tabla de Fedora.
    - Ver si en Windows el coste de la interfaz también se reparte mitad por área y mitad fija.

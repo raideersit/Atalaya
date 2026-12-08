@@ -1,7 +1,7 @@
 //! Autodiagnóstico en Windows: CPU y RAM del propio proceso, con la definición del presupuesto
 //! (docs/ARQUITECTURA.md §1): CPU en % de **un** núcleo y RAM como **private working set**.
 //!
-//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el HP con Windows 10.
+//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el equipo con Windows 10.
 
 use std::mem::size_of;
 use std::time::Instant;
