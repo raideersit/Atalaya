@@ -212,15 +212,17 @@ El recolector es un único hilo con este ciclo:
 | Fuente | Panel visible | Compacto | Segundo plano |
 |---|---|---|---|
 | CPU total, RAM | 1 s | 5 s | 10 s (alimenta el tooltip de la bandeja) o pausa |
-| CPU por núcleo, frecuencia | 1 s | solo si el widget compacto lo muestra | apagado |
-| Disco, red | 1 s | 5 s si se muestran | apagado |
-| GPU | 1 s | 5 s si se muestra | apagado |
-| Temperaturas, ventiladores | 2 s | 5 s si se muestran | apagado |
-| Ping | 5 s | 5 s si se muestra | apagado (opcional: 30 s) |
-| FPS externo | apagado por defecto; 1 s si se activa | apagado | apagado |
+| CPU por núcleo, frecuencia | 1 s | apagado (el widget compacto no los muestra) | apagado |
+| Disco, red | 1 s | apagado | apagado |
+| GPU | 1 s | 5 s | apagado |
+| Temperaturas, ventiladores | 2 s | 5 s (para la temperatura de CPU) | apagado |
+| Ping | 5 s | 5 s | apagado (opcional: 30 s) |
+| FPS de la propia app | 1 s | apagado | apagado |
+| FPS de un juego | apagado por defecto; 1 s si se activa | apagado | apagado |
+| Autodiagnóstico de Atalaya | apagado por defecto; 2 s si se activa | apagado | apagado |
 
 Reglas:
-- El modo compacto solo consulta lo que el widget compacto muestra.
+- El modo compacto solo consulta lo que el widget compacto muestra: CPU total y su temperatura, RAM, GPU y ping.
 - Cada fuente se puede desactivar. Una fuente desactivada no se consulta y no tiene descriptores abiertos.
 - **Segundo plano**: minimizada, oculta o en la bandeja. La interfaz deja de recibir datos y no redibuja.
 
@@ -235,8 +237,11 @@ Reglas:
 
 ### 5.4 Configuración
 
-- Archivo TOML en `~/.config/atalaya/` (Fedora) y `%APPDATA%\atalaya\` (Windows).
-- Se escribe solo cuando el usuario cambia algo.
+- Archivo TOML en `~/.config/atalaya/config.toml` (Fedora, o `$XDG_CONFIG_HOME`) y `%APPDATA%\atalaya\config.toml` (Windows).
+- Se escribe solo cuando el usuario cambia algo (tema, un widget, modo compacto): en un archivo temporal que luego se renombra. El uso normal no toca el disco.
+- Contenido: `theme` (`system`/`light`/`dark`), `compact`, `ping_hosts` y la sección `[widgets]` con un interruptor por widget. Un widget apagado apaga las fuentes que solo él usa: no se consultan.
+- El lector es propio y tolerante (sin la crate `toml`): lo que no entiende lo ignora, así un archivo editado a mano o de otra versión nunca impide arrancar.
+- `--config RUTA` usa otro archivo, sin tocar el del usuario (para pruebas y mediciones).
 
 ---
 
@@ -263,7 +268,7 @@ No existe una API universal para leer los FPS de otros programas. Esto se repasa
 
 | # | Riesgo | Impacto | Mitigación |
 |---|---|---|---|
-| R1 | **Wayland no informa "minimizado"** a las aplicaciones. El escritorio de desarrollo es KDE en Wayland. | La app podría seguir trabajando minimizada. | Usar el estado *suspended* / `WindowEvent::Occluded` de winit. Si KWin no lo emite, pasar a modo compacto al perder el foco. Verificar en la Fase 1. |
+| R1 | **Wayland no informa "minimizado"** a las aplicaciones. El escritorio de desarrollo es KDE en Wayland. | La app podría seguir trabajando minimizada. | **Resuelto en la Fase 5.** Medido en KDE Plasma/Wayland: al minimizar no llega `Occluded` ni `Resized`, solo `Focused(false)`; pero el compositor deja de enviar cuadros (0 `RedrawRequested` en 10 s, frente a 1 por segundo). Atalaya aprovecha eso: por cada actualización de datos pide un redibujo y arma un plazo de 3 s; si el cuadro no llega, pasa a segundo plano, y cualquier cuadro posterior la reactiva. Pausar al perder el foco no sirve, porque un panel de monitoreo se usa justo al lado de otra ventana. Se mantienen `Occluded` y `is_minimized()` para Windows y otros entornos. Detección medida: 4 s tras minimizar, reactivación inmediata al restaurar. |
 | R2 | **Bandeja en GNOME**: necesita la extensión AppIndicator. | Sin icono de bandeja en GNOME. | En KDE y Windows funciona. Sin bandeja, minimizar equivale a pausa. |
 | R3 | **Temperatura de CPU en Windows**: no hay API nativa sin driver. | N/D si el usuario no tiene LibreHardwareMonitor. | Leer LibreHardwareMonitor por WMI si está corriendo (con admin, aparte). Su driver ha tenido avisos de Windows Defender: documentarlo. |
 | R4 | **Uso de GPU Intel en Linux**: requiere la PMU de `perf` (`perf_event_paranoid ≤ 0` o `CAP_PERFMON`). En el equipo de Fedora vale 2. | N/D por defecto. | Mostrar frecuencia, que sí está disponible, y documentar cómo habilitar el uso. |
@@ -283,3 +288,5 @@ No existe una API universal para leer los FPS de otros programas. Esto se repasa
 | R18 | **API inestable de Slint** (`unstable-winit-030`) para contar los cuadros propios: el renderizador por software no tiene aviso de cuadro. | Una actualización de Slint podría romper el contador. | Fijada la versión 1.x en `Cargo.lock`. Si se rompe, los FPS propios quedan en N/D, el resto sigue. |
 | R19 | **Registro de MangoHud en tmpfs**: crece mientras el juego corre (~0,7 MB por hora con `log_interval=500`: 2 filas de ~95 bytes por segundo) y ocupa RAM hasta cerrar sesión. | RAM del sistema, no de Atalaya. | Bajo; documentado. Atalaya no borra archivos del usuario. |
 | R20 | **PresentMon**: sin probar; los argumentos dependen de la versión 2.x, necesita permisos de ETW y gasta CPU propia. La sesión ETW sobrevive si el proceso muere, por eso Atalaya pide cerrarla al detenerlo. | Módulo de FPS sin datos o con coste fuera del presupuesto. | Probar en el HP. Medir el coste de PresentMon aparte del de Atalaya. |
+| R21 | **El plazo de 3 s del detector de ventana oculta** puede dar un falso positivo si el sistema retrasa los cuadros de una ventana visible (equipo muy cargado, compositor en pausa). | Atalaya pasa a segundo plano estando visible. | Se corrige solo: cualquier cuadro (`RedrawRequested`) la reactiva y se vuelve a comprobar en el siguiente ciclo. Coste de un falso positivo: unos segundos sin actualizar. |
+| R22 | **Bandeja del sistema**: no se implementó en la Fase 5. Slint 1.19 incluye un `SystemTrayIcon` propio que habría que evaluar antes que `ksni` + `tray-icon`. | Sin icono en la bandeja; minimizar es la forma de ocultar la ventana. | Decidir en una fase posterior con una medición de coste (RAM y CPU) del `SystemTrayIcon`. |

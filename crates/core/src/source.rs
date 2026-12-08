@@ -24,10 +24,12 @@ pub enum SourceId {
     AppFps,
     /// FPS de un juego (PresentMon en Windows, MangoHud en Linux). Desactivado por defecto.
     GameFps,
+    /// Consumo propio de Atalaya (CPU y RAM): autodiagnóstico.
+    SelfStat,
 }
 
 impl SourceId {
-    pub const COUNT: usize = 10;
+    pub const COUNT: usize = 11;
     pub const ALL: [SourceId; Self::COUNT] = [
         SourceId::Cpu,
         SourceId::CpuCores,
@@ -39,6 +41,7 @@ impl SourceId {
         SourceId::Ping,
         SourceId::AppFps,
         SourceId::GameFps,
+        SourceId::SelfStat,
     ];
 
     pub const fn index(self) -> usize {
@@ -57,6 +60,7 @@ impl SourceId {
             SourceId::Ping => "ping",
             SourceId::AppFps => "app_fps",
             SourceId::GameFps => "game_fps",
+            SourceId::SelfStat => "self_stat",
         }
     }
 }

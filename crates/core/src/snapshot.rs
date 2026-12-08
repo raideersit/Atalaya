@@ -18,6 +18,7 @@ pub struct Snapshot {
     /// Un elemento por host de ping configurado.
     pub ping: Vec<PingHost>,
     pub fps: Fps,
+    pub self_stat: SelfStat,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -171,6 +172,15 @@ pub struct Fps {
     pub game_name: Option<String>,
 }
 
+/// Consumo del propio proceso de Atalaya, medido como lo define el presupuesto
+/// (docs/ARQUITECTURA.md §1): CPU en % de un núcleo; RAM como PSS en Linux y *private working
+/// set* en Windows.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SelfStat {
+    pub cpu_pct: Option<f32>,
+    pub ram_bytes: Option<u64>,
+}
+
 impl Snapshot {
     /// Vuelve a "N/D" los campos de una fuente (por ejemplo, al desactivarla).
     /// Conserva el tamaño de los vectores y las etiquetas para no reasignar.
@@ -201,6 +211,7 @@ impl Snapshot {
                     p.loss_pct = None;
                 }
             }
+            SourceId::SelfStat => self.self_stat = SelfStat::default(),
             SourceId::AppFps => self.fps.app = None,
             SourceId::GameFps => {
                 self.fps.game = None;

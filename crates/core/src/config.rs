@@ -81,12 +81,19 @@ impl Default for Config {
         sources[SourceId::Cpu.index()] = SourceConfig::new(Some(1), Some(5), Some(10));
         sources[SourceId::CpuCores.index()] = SourceConfig::new(Some(1), None, None);
         sources[SourceId::Memory.index()] = SourceConfig::new(Some(1), Some(5), Some(10));
-        sources[SourceId::Disk.index()] = SourceConfig::new(Some(1), Some(5), None);
-        sources[SourceId::Network.index()] = SourceConfig::new(Some(1), Some(5), None);
+        // El modo compacto solo consulta lo que su widget muestra (CPU, RAM, GPU, temperatura de
+        // CPU y ping); disco, red y FPS no se consultan en él.
+        sources[SourceId::Disk.index()] = SourceConfig::new(Some(1), None, None);
+        sources[SourceId::Network.index()] = SourceConfig::new(Some(1), None, None);
         sources[SourceId::Gpu.index()] = SourceConfig::new(Some(1), Some(5), None);
         sources[SourceId::Thermal.index()] = SourceConfig::new(Some(2), Some(5), None);
         sources[SourceId::Ping.index()] = SourceConfig::new(Some(5), Some(5), None);
-        sources[SourceId::AppFps.index()] = SourceConfig::new(Some(1), Some(5), None);
+        sources[SourceId::AppFps.index()] = SourceConfig::new(Some(1), None, None);
+        // Autodiagnóstico: solo cuando el usuario enciende su widget.
+        sources[SourceId::SelfStat.index()] = SourceConfig {
+            enabled: false,
+            ..SourceConfig::new(Some(2), None, None)
+        };
         // Módulo opcional: solo se activa a petición del usuario (CLAUDE.md, presupuesto).
         sources[SourceId::GameFps.index()] = SourceConfig {
             enabled: false,
@@ -119,6 +126,12 @@ mod tests {
         let cores = c.get(SourceId::CpuCores);
         assert_eq!(cores.interval(Mode::Compact), None);
         assert_eq!(c.get(SourceId::Disk).interval(Mode::Background), None);
+        assert_eq!(c.get(SourceId::Disk).interval(Mode::Compact), None);
+        assert_eq!(c.get(SourceId::Network).interval(Mode::Compact), None);
+        assert_eq!(
+            c.get(SourceId::Gpu).interval(Mode::Compact),
+            Some(Duration::from_secs(5))
+        );
         let thermal = c.get(SourceId::Thermal);
         assert_eq!(
             thermal.interval(Mode::Visible),
@@ -134,10 +147,12 @@ mod tests {
     }
 
     #[test]
-    fn game_fps_is_off_by_default() {
+    fn optional_modules_are_off_by_default() {
         let c = Config::default();
-        for m in [Mode::Visible, Mode::Compact, Mode::Background] {
-            assert_eq!(c.get(SourceId::GameFps).interval(m), None);
+        for id in [SourceId::GameFps, SourceId::SelfStat] {
+            for m in [Mode::Visible, Mode::Compact, Mode::Background] {
+                assert_eq!(c.get(id).interval(m), None);
+            }
         }
     }
 

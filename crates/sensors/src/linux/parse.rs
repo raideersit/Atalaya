@@ -389,3 +389,47 @@ mod sensor_tests {
         assert_eq!(pci_ids_lookup(db.lines(), "8086", "3e9b"), None);
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Autodiagnóstico (Fase 5)
+// ---------------------------------------------------------------------------------------------
+
+/// `utime + stime` en ticks de `/proc/PID/stat`. El nombre del proceso puede llevar espacios y
+/// paréntesis: se corta tras el último ')'.
+pub fn parse_self_ticks(buf: &str) -> Option<u64> {
+    let rest = &buf[buf.rfind(')')? + 1..];
+    let mut f = rest.split_ascii_whitespace().skip(11);
+    let utime: u64 = f.next()?.parse().ok()?;
+    let stime: u64 = f.next()?.parse().ok()?;
+    Some(utime + stime)
+}
+
+/// Valor en bytes de una línea `Clave:   1234 kB` de `smaps_rollup`.
+pub fn parse_kb_bytes(buf: &str, key: &str) -> Option<u64> {
+    let line = buf.lines().find(|l| l.starts_with(key))?;
+    let kb: u64 = line[key.len()..]
+        .split_ascii_whitespace()
+        .next()?
+        .parse()
+        .ok()?;
+    Some(kb * 1024)
+}
+
+#[cfg(test)]
+mod self_tests {
+    use super::*;
+
+    #[test]
+    fn self_ticks_with_hostile_name() {
+        let line = "42 (a) b (c) S 1 42 42 0 -1 4194560 100 0 0 0 150 50 0 0 20 0 1 0 100 1000 100";
+        assert_eq!(parse_self_ticks(line), Some(200));
+        assert_eq!(parse_self_ticks("garbage"), None);
+    }
+
+    #[test]
+    fn pss_in_bytes() {
+        let c = "Rss:  2000 kB\nPss:  1500 kB\nPss_Anon:  10 kB\n";
+        assert_eq!(parse_kb_bytes(c, "Pss:"), Some(1500 * 1024));
+        assert_eq!(parse_kb_bytes(c, "Nope:"), None);
+    }
+}

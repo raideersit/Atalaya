@@ -18,6 +18,7 @@ mod memory;
 mod net;
 mod ping;
 mod presentmon;
+mod selfstat;
 mod thermal;
 
 pub use presentmon::setup_hint;
@@ -35,5 +36,6 @@ pub fn sources(config: &Config) -> Vec<Box<dyn Source>> {
         Box::new(thermal::Thermal::default()),
         Box::new(ping::Ping::new(&config.ping_hosts)),
         Box::new(presentmon::PresentMon::default()),
+        Box::new(selfstat::SelfStat::default()),
     ]
 }
