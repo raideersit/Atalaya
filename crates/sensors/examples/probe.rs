@@ -47,6 +47,35 @@ fn main() {
             rate(snap.net.down_bps),
             rate(snap.net.up_bps),
         );
+        let temp = |v: Option<f32>| v.map_or("N/D".into(), |x| format!("{x:.1}°C"));
+        println!("  CPU temp {}", temp(snap.cpu.temp_c));
+        for g in &snap.gpus {
+            println!(
+                "  GPU {} [{:?}, {:?}] uso {} | VRAM {} / {} | compartida {} / {} | {} | {} | vent {} {}",
+                g.name,
+                g.vendor,
+                g.power,
+                fmt(g.usage),
+                mb(g.vram_used),
+                mb(g.vram_total),
+                mb(g.shared_used),
+                mb(g.shared_total),
+                temp(g.temp_c),
+                g.freq_mhz.map_or("N/D".into(), |f| format!("{f} MHz")),
+                g.fan_rpm.map_or("N/D".into(), |r| format!("{r} RPM")),
+                g.fan_pct.map_or(String::new(), |p| format!("{p:.0}%")),
+            );
+        }
+        for t in &snap.thermal.sensors {
+            println!("  {:<22} {:?} {}", t.label, t.kind, temp(t.temp_c));
+        }
+        for f in &snap.thermal.fans {
+            println!(
+                "  {:<22} {}",
+                f.label,
+                f.rpm.map_or("N/D".into(), |r| format!("{r} RPM"))
+            );
+        }
         if !snap.cpu.cores.is_empty() {
             let cores: Vec<String> = snap
                 .cpu

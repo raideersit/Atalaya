@@ -202,13 +202,28 @@ mod tests {
         let t0 = Instant::now();
         let mut s = Scheduler::new();
         s.take_due(t0, Mode::Visible, &cfg, SourceSet::all());
-        // Un único despertar por segundo para las cinco fuentes.
+        // Un único despertar por segundo para las fuentes de 1 s; la térmica (2 s) se suma a
+        // ese mismo despertar cada dos segundos, sin uno propio.
+        let mut every_second = SourceSet::EMPTY;
+        for id in SourceId::ALL {
+            if id != SourceId::Thermal {
+                every_second.insert(id);
+            }
+        }
         assert_eq!(
             s.next_wakeup(t0, Mode::Visible, &cfg, SourceSet::all()),
             Some(t0 + secs(1))
         );
         assert_eq!(
             s.take_due(t0 + secs(1), Mode::Visible, &cfg, SourceSet::all()),
+            every_second
+        );
+        assert_eq!(
+            s.next_wakeup(t0 + secs(1), Mode::Visible, &cfg, SourceSet::all()),
+            Some(t0 + secs(2))
+        );
+        assert_eq!(
+            s.take_due(t0 + secs(2), Mode::Visible, &cfg, SourceSet::all()),
             SourceSet::all()
         );
     }

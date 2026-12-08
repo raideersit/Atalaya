@@ -5,12 +5,16 @@
 //! - RAM y swap: `GlobalMemoryStatusEx` y `NtQuerySystemInformation(SystemPageFileInformation)`.
 //! - Disco: `IOCTL_DISK_PERFORMANCE` sobre cada disco físico (no pide administrador).
 //! - Red: `GetIfEntry2` sobre las interfaces físicas.
+//! - GPU: NVML (NVIDIA) y D3DKMT (resto), ver `gpu.rs`.
+//! - Temperaturas: LibreHardwareMonitor por WMI si está corriendo, ver `thermal.rs`.
 
 mod cpu;
 mod disk;
 mod freq;
+mod gpu;
 mod memory;
 mod net;
+mod thermal;
 
 use atalaya_core::Source;
 
@@ -21,5 +25,7 @@ pub fn sources() -> Vec<Box<dyn Source>> {
         Box::new(memory::Memory::default()),
         Box::new(disk::Disk::default()),
         Box::new(net::Network::default()),
+        Box::new(gpu::Gpus::default()),
+        Box::new(thermal::Thermal::default()),
     ]
 }

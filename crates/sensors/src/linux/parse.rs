@@ -250,3 +250,142 @@ wlp2s0: 1000 20 0 0 0 0 0 0 300 15 0 0 0 0 0 0
         assert_eq!(parse_net_dev(s, |_| true), (1234567890, 987654321));
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// hwmon y GPU (Fase 3)
+// ---------------------------------------------------------------------------------------------
+
+use atalaya_core::TempKind;
+
+/// Valor de `temp*_input` (miligrados) en °C. Descarta lecturas imposibles, que algunos chips
+/// devuelven cuando la sonda no está conectada (-273, 127, 255…): mejor N/D que un dato falso.
+pub fn parse_millideg(s: &str) -> Option<f32> {
+    let c = s.trim().parse::<i64>().ok()? as f32 / 1000.0;
+    (-40.0..=150.0).contains(&c).then_some(c)
+}
+
+/// Entero sin signo de un archivo de sysfs (`fan1_input`, `gpu_busy_percent`, `mem_info_*`).
+pub fn parse_u64(s: &str) -> Option<u64> {
+    s.trim().parse().ok()
+}
+
+/// Qué tipo de temperatura da un chip hwmon. `None` = pertenece a una GPU (la lee la fuente de
+/// GPU, que sabe no despertarla) o no tiene temperaturas útiles.
+pub fn classify_chip(name: &str) -> Option<TempKind> {
+    match name {
+        "amdgpu" | "radeon" | "nouveau" | "i915" | "xe" | "nvidia" => None,
+        "k10temp" | "coretemp" | "zenpower" | "cpu_thermal" | "via_cputemp" => Some(TempKind::Cpu),
+        "nvme" | "drivetemp" => Some(TempKind::Disk),
+        n if n.starts_with("nct")
+            || n.starts_with("it8")
+            || n.starts_with("w83")
+            || n.starts_with("f718")
+            || n.starts_with("asus")
+            || n.starts_with("gigabyte") =>
+        {
+            Some(TempKind::Board)
+        }
+        _ => Some(TempKind::Other),
+    }
+}
+
+/// Prioridad de una etiqueta para elegir LA temperatura de CPU (menor es mejor). En Ryzen,
+/// `Tctl` puede llevar un desplazamiento sumado; `Tdie` es la real cuando existe.
+pub fn cpu_label_rank(label: &str) -> u8 {
+    match label {
+        "Tdie" => 0,
+        "Package id 0" => 0,
+        "Tctl" => 1,
+        _ => 2,
+    }
+}
+
+/// Número `N` de un nombre `prefixN_suffix` (p. ej. `temp3_input` → 3).
+pub fn indexed(name: &str, prefix: &str, suffix: &str) -> Option<u32> {
+    name.strip_prefix(prefix)?
+        .strip_suffix(suffix)?
+        .parse()
+        .ok()
+}
+
+/// Busca el nombre de un dispositivo en el texto de `pci.ids`. `vendor` y `device` en
+/// hexadecimal de 4 dígitos, minúsculas. Devuelve (fabricante, dispositivo).
+pub fn pci_ids_lookup<'a>(
+    lines: impl Iterator<Item = &'a str>,
+    vendor: &str,
+    device: &str,
+) -> Option<String> {
+    let mut in_vendor = false;
+    for line in lines {
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        if !line.starts_with('\t') {
+            if in_vendor {
+                return None; // se acabó el bloque del fabricante sin encontrarlo
+            }
+            in_vendor = line.starts_with(vendor) && line[vendor.len()..].starts_with("  ");
+            continue;
+        }
+        if in_vendor && !line.starts_with("\t\t") {
+            if let Some(rest) = line[1..].strip_prefix(device) {
+                if let Some(name) = rest.strip_prefix("  ") {
+                    return Some(name.trim().to_owned());
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod sensor_tests {
+    use super::*;
+
+    #[test]
+    fn millidegrees() {
+        assert_eq!(parse_millideg("33375\n"), Some(33.375));
+        assert_eq!(parse_millideg("-273150"), None);
+        assert_eq!(parse_millideg("255000"), None);
+        assert_eq!(parse_millideg("garbage"), None);
+    }
+
+    #[test]
+    fn chip_classification() {
+        assert_eq!(classify_chip("k10temp"), Some(TempKind::Cpu));
+        assert_eq!(classify_chip("coretemp"), Some(TempKind::Cpu));
+        assert_eq!(classify_chip("nvme"), Some(TempKind::Disk));
+        assert_eq!(classify_chip("nct6798"), Some(TempKind::Board));
+        assert_eq!(classify_chip("acpitz"), Some(TempKind::Other));
+        assert_eq!(classify_chip("amdgpu"), None);
+        assert_eq!(classify_chip("nouveau"), None);
+    }
+
+    #[test]
+    fn tdie_beats_tctl() {
+        assert!(cpu_label_rank("Tdie") < cpu_label_rank("Tctl"));
+        assert!(cpu_label_rank("Tctl") < cpu_label_rank("Tccd1"));
+    }
+
+    #[test]
+    fn indexed_names() {
+        assert_eq!(indexed("temp3_input", "temp", "_input"), Some(3));
+        assert_eq!(indexed("temp3_label", "temp", "_input"), None);
+        assert_eq!(indexed("fan12_input", "fan", "_input"), Some(12));
+    }
+
+    #[test]
+    fn pci_ids() {
+        let db = "# comment\n1002  Advanced Micro Devices, Inc. [AMD/ATI]\n\t1636  Renoir [Radeon Vega Series / Radeon Vega Mobile Series]\n\t\t1002 1636  Subsystem\n\t16360  Fake\n10de  NVIDIA Corporation\n\t1c8d  GP107M [GeForce GTX 1050 Mobile]\n";
+        assert_eq!(
+            pci_ids_lookup(db.lines(), "1002", "1636").as_deref(),
+            Some("Renoir [Radeon Vega Series / Radeon Vega Mobile Series]")
+        );
+        assert_eq!(
+            pci_ids_lookup(db.lines(), "10de", "1c8d").as_deref(),
+            Some("GP107M [GeForce GTX 1050 Mobile]")
+        );
+        assert_eq!(pci_ids_lookup(db.lines(), "1002", "9999"), None);
+        assert_eq!(pci_ids_lookup(db.lines(), "8086", "3e9b"), None);
+    }
+}

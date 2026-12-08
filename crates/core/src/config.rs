@@ -80,6 +80,8 @@ impl Default for Config {
         sources[SourceId::Memory.index()] = SourceConfig::new(Some(1), Some(5), Some(10));
         sources[SourceId::Disk.index()] = SourceConfig::new(Some(1), Some(5), None);
         sources[SourceId::Network.index()] = SourceConfig::new(Some(1), Some(5), None);
+        sources[SourceId::Gpu.index()] = SourceConfig::new(Some(1), Some(5), None);
+        sources[SourceId::Thermal.index()] = SourceConfig::new(Some(2), Some(5), None);
         Self { sources }
     }
 }
@@ -101,6 +103,13 @@ mod tests {
         let cores = c.get(SourceId::CpuCores);
         assert_eq!(cores.interval(Mode::Compact), None);
         assert_eq!(c.get(SourceId::Disk).interval(Mode::Background), None);
+        let thermal = c.get(SourceId::Thermal);
+        assert_eq!(
+            thermal.interval(Mode::Visible),
+            Some(Duration::from_secs(2))
+        );
+        assert_eq!(thermal.interval(Mode::Background), None);
+        assert_eq!(c.get(SourceId::Gpu).interval(Mode::Background), None);
     }
 
     #[test]

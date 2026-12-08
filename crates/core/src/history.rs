@@ -18,6 +18,10 @@ pub struct History {
     pub disk_write: Series,
     pub net_down: Series,
     pub net_up: Series,
+    /// Uso de la primera GPU, 0–100.
+    pub gpu: Series,
+    /// Temperatura de CPU, °C.
+    pub cpu_temp: Series,
 }
 
 fn val<T: Into<f64>>(v: Option<T>) -> f32 {
@@ -44,6 +48,12 @@ impl History {
         if sampled.contains(SourceId::Network) {
             self.net_down.push(val(s.net.down_bps));
             self.net_up.push(val(s.net.up_bps));
+        }
+        if sampled.contains(SourceId::Gpu) {
+            self.gpu.push(val(s.gpus.first().and_then(|g| g.usage)));
+        }
+        if sampled.contains(SourceId::Thermal) {
+            self.cpu_temp.push(val(s.cpu.temp_c));
         }
     }
 }
