@@ -1,6 +1,6 @@
 # Fase 6 — Optimización y medición de consumo
 
-**Estado: EN CURSO. Perfilada y optimizada en Fedora (KDE Plasma, Wayland), con el presupuesto cumplido con holgura según la medición por hilo. Faltan, para cerrarla: la medición formal con `atalaya-bench` de los cuatro escenarios, repetir la prueba de fuga de memoria completa y el perfilado en el HP con Windows 10.**
+**Estado: CERRADA en Fedora (KDE Plasma, Wayland): optimizada, medida de forma formal y con la prueba de memoria completa; el presupuesto se cumple con holgura. Pendiente solo lo del equipo con Windows 10.**
 
 ## Método
 No hay `perf`, `strace` ni `valgrind` en el equipo, así que se perfiló con lo que sí hay y se midió cada hipótesis antes de tocar nada:
@@ -62,13 +62,22 @@ Coste por fuente y muestra (herramienta `cost`):
 
 La interfaz se queda en 0,42 % (sin cambios), así que toda la mejora viene del recolector.
 
-### Prueba de fuga de memoria: INCOMPLETA
-Se previó una prueba de 25 minutos (15 visible, 5 minimizada, 5 restaurada) con todos los widgets, el autodiagnóstico y el módulo de FPS de juegos encendidos. **Se detuvo a los 485 s, sin llegar a la fase oculta**, porque se pidió cerrar la sesión. Lo que sí mostró en 8 minutos con la ventana visible:
-- PSS: 13,0 → 13,9 MB en los primeros 5,5 minutos, estable en ~13,86 MB durante unos 2,5 minutos, y luego bajó a 12,4 MB (el asignador devolvió memoria). RSS plano en 21,4 MB; 6 hilos y 44 descriptores sin cambios.
-- Una subida seguida de una bajada no es el perfil de una fuga, pero **8 minutos no bastan para afirmarlo**. Hay que repetir la prueba completa.
+### Medición formal (`atalaya-bench`, Fedora, release)
+| Escenario | CPU (% de un núcleo) | RAM (PSS) | Escrituras | Presupuesto |
+|---|---|---|---|---|
+| Visible, 8 widgets por defecto | **0,59 / 0,73 / 0,75 %** (tres corridas de 120–300 s) | 10,8–11,7 MB | 0 | < 2 % / < 80 MB / 0 |
+| Compacto, 300 s | **0,09 %** | 11,3 MB (máx. 12,0) | 0 | < 1 % |
+| Oculta (minimizada), 120 s | **0,02 %** | 10,7 MB | 0 | mínimo |
+| Visible, 10 widgets + MangoHud y vkcube, 120 s | **0,50 %** | 10,8 MB (máx. 11,1) | 0 | < 2 % |
 
-### Medición formal (`atalaya-bench`, 4 escenarios del presupuesto)
-**No repetida tras las optimizaciones.** Las cifras de la Fase 5 (0,82 % visible, 0,13 % compacto, 0,02 % oculta, 12 MB) eran anteriores y no se pueden comparar con las de por hilo, aunque las dos usan los mismos contadores del kernel.
+- Frente a la Fase 5 (0,81–0,82 % visible, 0,13 % compacto), el visible baja unos 15 % y el compacto un 30 %. **La variación entre corridas es de ±0,1 %**, así que las mejoras pequeñas no se distinguen del ruido; las grandes (recolector 0,30 → 0,10 %) sí, y salen de la medición por hilo.
+- **La primera pasada dio dos cifras absurdas** (oculta 0,31 %, 10 widgets 0,02 %) por una ventana que quedó minimizada entre escenarios. Se repitieron anotando los cambios de modo del recolector: al minimizar pasó a *Background* y al restaurar volvió a *Visible*. Esas cifras no se usan.
+
+### Prueba de fuga de memoria: COMPLETA (25 min)
+Los 10 widgets activos; 15 min visible, 5 minimizada y 5 restaurada; PSS cada 30 s.
+- PSS: 11,2 MB al inicio, 11,6 MB a los 2 minutos y **plano en ~11,65 MB** el resto del tiempo (±0,05). Minimizada: 11,59 MB; restaurada: 11,60 MB.
+- RSS plano en ~20,6 MB; **6 hilos y 44 descriptores constantes** durante los 25 minutos.
+- **No hay fuga.** Todo el crecimiento (0,4 MB) ocurre en los primeros 2 minutos, mientras se llenan los historiales y las cachés.
 
 ## Lo que no se pudo resolver (y por qué)
 La **interfaz** sigue siendo ~80 % del consumo visible (0,42 % de 0,52 %). Se sabe esto:
@@ -77,9 +86,9 @@ La **interfaz** sigue siendo ~80 % del consumo visible (0,42 % de 0,52 %). Se sa
 - Los despertares de `smithay-clipboard` (~3 por redibujo) dependen de la cadencia de cuadros de Slint; no se pueden reducir sin menos redibujos.
 
 ## Pendiente
-1. **HP con Windows 10**, todo sin probar:
+1. **Equipo con Windows 10**, todo sin probar:
    - Perfilar con `scripts/profile.ps1 -Exe …\atalaya.exe` (y `-Attribute`): por hilo y por widget. **Hipótesis a contrastar**: el widget de temperaturas (LibreHardwareMonitor por WMI, marcado `Cost::Expensive`) y NVML/D3DKMT de la GPU serán los más caros del recolector. Si pasan de ~0,1 %, aplicar la misma idea: leerlos con intervalo propio más largo.
    - Medir los escenarios del presupuesto con `scripts/measure.ps1` y comparar con la tabla de Fedora.
    - Ver si en Windows el coste de la interfaz también se reparte mitad por área y mitad fija.
 2. Perfilar el hilo de la interfaz con `perf` si se quiere bajar más de 0,52 %.
-3. La prueba de fuga de memoria solo se hizo en Linux; repetirla en Windows.
+3. Repetir la prueba de fuga de memoria en Windows.

@@ -6,7 +6,7 @@
 //!
 //! Resolución: Windows da el tiempo en milisegundos enteros (0 ms en una red local muy rápida).
 //!
-//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el HP con Windows 10.
+//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el equipo con Windows 10.
 
 use std::net::IpAddr;
 use std::time::Instant;

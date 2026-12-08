@@ -5,7 +5,7 @@
 //! D3DKMT da: uso por motor (tiempo de ejecución acumulado), memoria dedicada y compartida por
 //! segmento, frecuencia del motor 0 y, con drivers WDDM 2.4+, temperatura y ventilador.
 //!
-//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el HP con Windows 10 (NVIDIA + Intel UHD).
+//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el equipo con Windows 10 (NVIDIA + Intel UHD).
 
 use std::mem::{size_of, zeroed};
 use std::time::Instant;
