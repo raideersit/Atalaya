@@ -10,7 +10,7 @@
  núcleos) y cambios de contexto por segundo (despertares), promediados cada 2 s.
  Usa --config con archivos temporales: no toca las preferencias del usuario.
 
- NOTA: script sin probar todavía en Windows 10; se verifica en el HP (docs/FASE6.md).
+ NOTA: script sin probar todavía en Windows 10; se verifica en el equipo con Windows 10 (docs/FASE6.md).
  Deja el equipo en reposo mientras corre.
 #>
 param(

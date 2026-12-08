@@ -1,6 +1,6 @@
 # Fase 5 — Interfaz del panel
 
-**Estado: implementada y verificada en Fedora (KDE Plasma, Wayland). Pendiente: probar la interfaz en el HP con Windows 10 (detección de ventana oculta, tema del sistema, autodiagnóstico).**
+**Estado: implementada y verificada en Fedora (KDE Plasma, Wayland). Pendiente: probar la interfaz en el equipo con Windows 10 (detección de ventana oculta, tema del sistema, autodiagnóstico).**
 
 ## Qué hay
 
@@ -66,7 +66,7 @@ Dentro del presupuesto en todos los escenarios.
 - Ningún escenario escribió a disco. El archivo de preferencias solo se escribe cuando el usuario cambia algo, y el registro de MangoHud lo escribe MangoHud en tmpfs, no Atalaya.
 
 ## Pendiente
-1. **HP con Windows 10**, todo sin probar:
+1. **Equipo con Windows 10**, todo sin probar:
    - La detección de ventana oculta: minimizar, tapar con otra ventana y restaurar. Allí debería actuar `Occluded`/`is_minimized()`; el plazo de 3 s queda de respaldo. Verificar con `ATALAYA_DEBUG_EVENTS=1`, que imprime los eventos de ventana y los cambios de modo.
    - El tema del sistema (claro/oscuro) y el aspecto de las fuentes.
    - El autodiagnóstico: contrastar la RAM con el *private working set* del Administrador de tareas y la CPU con `measure.ps1`.

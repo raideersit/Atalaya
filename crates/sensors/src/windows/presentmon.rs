@@ -12,7 +12,7 @@
 //! - ETW exige administrador o pertenecer al grupo "Performance Log Users".
 //! - PresentMon gasta su propia CPU: ese coste se mide aparte del presupuesto de Atalaya.
 //!
-//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el HP con Windows 10.
+//! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el equipo con Windows 10.
 
 use std::fs::File;
 use std::io::Read;
