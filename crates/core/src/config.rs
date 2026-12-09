@@ -89,6 +89,9 @@ impl Default for Config {
         sources[SourceId::Thermal.index()] = SourceConfig::new(Some(2), Some(5), None);
         sources[SourceId::Ping.index()] = SourceConfig::new(Some(5), Some(5), None);
         sources[SourceId::AppFps.index()] = SourceConfig::new(Some(1), None, None);
+        // Espacio de discos y datos de red: cambian despacio, cada 10 s basta. No van en compacto.
+        sources[SourceId::DiskSpace.index()] = SourceConfig::new(Some(10), None, None);
+        sources[SourceId::NetInfo.index()] = SourceConfig::new(Some(10), None, None);
         // Autodiagnóstico: solo cuando el usuario enciende su widget.
         sources[SourceId::SelfStat.index()] = SourceConfig {
             enabled: false,

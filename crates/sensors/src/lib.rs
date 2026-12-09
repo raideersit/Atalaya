@@ -9,6 +9,7 @@ mod fps_parse;
 mod icmp;
 #[cfg(any(target_os = "linux", test))]
 mod linux;
+mod netpick;
 #[cfg(any(target_os = "linux", windows))]
 mod nvml;
 #[cfg(any(windows, test))]

@@ -17,6 +17,12 @@ Marca cada casilla al probarla. Los paquetes salen de la CI (Actions → **Paque
 - [ ] Funciona en otra distribución con glibc 2.35 o más nueva (por ejemplo Ubuntu 22.04). La compilada en Fedora **no** sirve para eso: usar la que genera la CI.
 - [ ] Sin FUSE: `APPIMAGE_EXTRACT_AND_RUN=1 ./Atalaya-….AppImage` también abre.
 
+### Interfaz de anillos (ambos)
+- [ ] Por defecto se ven **anillos** (CPU, GPU, Memoria con Intercambio) y **barras** de espacio en Discos.
+- [ ] *Widgets → Aspecto*: el interruptor de anillos alterna con la vista de gráficos y se conserva al reabrir.
+- [ ] La tarjeta de **Red** muestra el nombre de la interfaz y las direcciones IPv4 e IPv6; el interruptor de IP las oculta y solo queda el nombre.
+- [ ] El espacio de cada disco coincide con `df` (Linux) o con el Explorador de archivos (Windows).
+
 ### Comportamiento (ambos)
 - [ ] Los widgets muestran datos, o "N/D" sin inventar valores, según el hardware.
 - [ ] Tema: sistema, claro y oscuro; se conserva al reabrir.
@@ -37,6 +43,7 @@ Marca cada casilla al probarla. Los paquetes salen de la CI (Actions → **Paque
 
 ### Comportamiento
 - [ ] Todo lo de la lista de Linux (widgets, tema, compacto, minimizar, consumo con `scripts\measure.ps1`).
+- [ ] **Discos y red nuevos (sin probar):** solo salen las unidades fijas (C:, D:…), y la red muestra el nombre del adaptador y sus IP.
 - [ ] **Detección de ventana oculta:** minimizar y tapar con otra ventana; con `ATALAYA_DEBUG_EVENTS=1` deben verse los cambios de modo.
 - [ ] GPU: NVIDIA (NVML) e Intel (D3DKMT) aparecen sin duplicados.
 - [ ] Temperaturas: con LibreHardwareMonitor abierto como administrador salen valores; sin él, "N/D" sin errores.
