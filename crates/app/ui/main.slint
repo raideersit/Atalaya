@@ -10,6 +10,27 @@ export struct Card {
     graph: string,
     graph2: string,
     show-graph: bool,
+    // 0 = texto/gráfico, 1 = anillos, 2 = barras de discos
+    kind: int,
+    ring-a-label: string,
+    ring-a: float,
+    ring-a-text: string,
+    ring-a-sub: string,
+    has-ring-b: bool,
+    ring-b-label: string,
+    ring-b: float,
+    ring-b-text: string,
+    ring-b-sub: string,
+    bar-count: int,
+    bar1-label: string,
+    bar1: float,
+    bar1-text: string,
+    bar2-label: string,
+    bar2: float,
+    bar2-text: string,
+    bar3-label: string,
+    bar3: float,
+    bar3-text: string,
 }
 
 export global Theme {
@@ -23,6 +44,8 @@ export global Theme {
     out property <color> line: dark ? #2d323a : #d9dee5;
     out property <color> control: dark ? #2a2f37 : #e3e7ed;
     out property <color> accent: #3b82f6;
+    // Anillos y barras casi llenos (90 % o más).
+    out property <color> hot: #ef4444;
     // Un color por widget (mismo orden que `Widget::ALL`); también sirve en modo claro y oscuro.
     out property <[color]> accents: [
         #3b82f6, #a855f7, #22c55e, #f97316, #14b8a6,
@@ -109,13 +132,133 @@ component Sparkline inherits Rectangle {
     }
 }
 
+// Anillo con el valor actual. La pista es un borde redondo y el progreso un arco SVG; sin
+// animaciones: solo se repinta cuando cambia el dato.
+component Ring inherits Rectangle {
+    in property <float> value;   // 0 a 100; negativo = N/D
+    in property <color> tone;
+    in property <string> text;
+    in property <string> sub;
+    width: 84px;
+    height: 84px;
+    property <float> v: Math.max(0, Math.min(99.9, root.value));
+    property <angle> a: root.v / 100 * 360deg;
+    property <float> px: 42 + 38 * sin(root.a);
+    property <float> py: 42 - 38 * cos(root.a);
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 42px;
+        border-width: 8px;
+        border-color: Theme.line;
+    }
+    if root.value > 0 : Path {
+        width: 84px;
+        height: 84px;
+        viewbox-width: 84;
+        viewbox-height: 84;
+        stroke: root.value >= 90 ? Theme.hot : root.tone;
+        stroke-width: 8px;
+        stroke-line-cap: round;
+        commands: "M 42 4 A 38 38 0 " + (root.a > 180deg ? "1" : "0") + " 1 " + root.px + " " + root.py;
+    }
+    VerticalLayout {
+        alignment: center;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+        if root.sub != "" : Text {
+            text: root.sub;
+            color: Theme.muted;
+            font-size: 10px;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+component RingBlock inherits Rectangle {
+    in property <string> label;
+    in property <float> value;
+    in property <string> text;
+    in property <string> sub;
+    in property <color> tone;
+    Text {
+        y: 4px;
+        width: parent.width;
+        text: root.label;
+        color: Theme.muted;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
+    Ring {
+        x: (parent.width - self.width) / 2;
+        y: 22px;
+        value: root.value;
+        text: root.text;
+        sub: root.sub;
+        tone: root.tone;
+    }
+}
+
+// Una fila de disco: nombre, barra de espacio usado y «usado / total».
+component BarRow inherits Rectangle {
+    in property <string> label;
+    in property <float> value;
+    in property <string> text;
+    in property <color> tone;
+    height: 26px;
+    Text {
+        x: 0px;
+        width: 70px;
+        height: parent.height;
+        text: root.label;
+        color: Theme.text;
+        font-size: 12px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Rectangle {
+        x: 74px;
+        y: (parent.height - 8px) / 2;
+        width: parent.width - 74px - 128px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.line;
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width * Math.max(0, Math.min(100, root.value)) / 100;
+            height: 100%;
+            border-radius: 4px;
+            background: root.value >= 90 ? Theme.hot : root.tone;
+        }
+    }
+    Text {
+        x: parent.width - 120px;
+        width: 120px;
+        height: parent.height;
+        text: root.text;
+        color: Theme.muted;
+        font-size: 11px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
 component CardView inherits Rectangle {
     in property <Card> data;
     background: Theme.card;
     border-radius: 8px;
     border-width: 1px;
     border-color: Theme.line;
-    Text {
+
+    // --- tipo 0: texto con gráfico opcional
+    if root.data.kind == 0 : Text {
         x: 12px;
         y: 8px;
         width: parent.width - 24px;
@@ -125,7 +268,7 @@ component CardView inherits Rectangle {
         font-weight: 600;
         overflow: elide;
     }
-    Text {
+    if root.data.kind == 0 : Text {
         x: 12px;
         y: 24px;
         width: parent.width - 24px;
@@ -135,26 +278,97 @@ component CardView inherits Rectangle {
         font-weight: 700;
         overflow: elide;
     }
-    Text {
+    if root.data.kind == 0 : Text {
         x: 12px;
         y: 54px;
         width: parent.width - 24px;
-        height: 28px;
+        height: 44px;
         text: root.data.detail;
         color: Theme.muted;
         font-size: 11px;
         wrap: word-wrap;
         overflow: elide;
     }
-    if root.data.show-graph : Sparkline {
+    if root.data.kind == 0 && root.data.show-graph : Sparkline {
         x: 12px;
-        y: parent.height - 40px;
+        y: parent.height - 44px;
         width: parent.width - 24px;
         height: 30px;
         primary: root.data.graph;
         secondary: root.data.graph2;
         color-a: Theme.accents[root.data.id];
         color-b: Theme.accents2[root.data.id];
+    }
+
+    // --- tipo 1: uno o dos anillos
+    if root.data.kind == 1 : RingBlock {
+        x: root.data.has-ring-b ? 0px : parent.width / 4;
+        width: root.data.has-ring-b ? parent.width / 2 : parent.width / 2;
+        height: 110px;
+        label: root.data.ring-a-label;
+        value: root.data.ring-a;
+        text: root.data.ring-a-text;
+        sub: root.data.ring-a-sub;
+        tone: Theme.accents[root.data.id];
+    }
+    if root.data.kind == 1 && root.data.has-ring-b : RingBlock {
+        x: parent.width / 2;
+        width: parent.width / 2;
+        height: 110px;
+        label: root.data.ring-b-label;
+        value: root.data.ring-b;
+        text: root.data.ring-b-text;
+        sub: root.data.ring-b-sub;
+        tone: Theme.accents2[root.data.id];
+    }
+
+    // --- tipo 2: barras de discos
+    if root.data.kind == 2 : Text {
+        x: 12px;
+        y: 8px;
+        text: root.data.title;
+        color: Theme.muted;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    if root.data.kind == 2 && root.data.bar-count >= 1 : BarRow {
+        x: 12px;
+        y: 28px;
+        width: parent.width - 24px;
+        label: root.data.bar1-label;
+        value: root.data.bar1;
+        text: root.data.bar1-text;
+        tone: Theme.accents[root.data.id];
+    }
+    if root.data.kind == 2 && root.data.bar-count >= 2 : BarRow {
+        x: 12px;
+        y: 56px;
+        width: parent.width - 24px;
+        label: root.data.bar2-label;
+        value: root.data.bar2;
+        text: root.data.bar2-text;
+        tone: Theme.accents[root.data.id];
+    }
+    if root.data.kind == 2 && root.data.bar-count >= 3 : BarRow {
+        x: 12px;
+        y: 84px;
+        width: parent.width - 24px;
+        label: root.data.bar3-label;
+        value: root.data.bar3;
+        text: root.data.bar3-text;
+        tone: Theme.accents[root.data.id];
+    }
+
+    // Línea de detalle al pie de las tarjetas de anillos y de barras.
+    if root.data.kind != 0 : Text {
+        x: 12px;
+        y: parent.height - 26px;
+        width: parent.width - 24px;
+        text: root.data.detail;
+        color: Theme.muted;
+        font-size: 11px;
+        horizontal-alignment: root.data.kind == 1 ? center : left;
+        overflow: elide;
     }
 }
 
@@ -166,6 +380,10 @@ export component MainWindow inherits Window {
     in property <[string]> widget-names;
     in property <[bool]> widget-on;
     in-out property <bool> settings-open: false;
+    in property <bool> view-rings;
+    in property <bool> show-ips;
+    callback toggle-view();
+    callback toggle-ips();
     callback toggle-widget(int);
     callback cycle-theme();
     callback toggle-compact();
@@ -179,7 +397,7 @@ export component MainWindow inherits Window {
     min-height: 70px;
 
     property <length> card-w: (root.width - 34px) / 2;
-    property <length> card-h: 124px;
+    property <length> card-h: 140px;
 
     if !root.compact : VerticalLayout {
         padding: 12px;
@@ -234,6 +452,37 @@ export component MainWindow inherits Window {
                     Switch {
                         on: root.widget-on[i];
                         toggled => { root.toggle-widget(i); }
+                    }
+                }
+                Text {
+                    text: "Aspecto";
+                    color: Theme.muted;
+                    font-size: 12px;
+                }
+                HorizontalLayout {
+                    height: 26px;
+                    Text {
+                        text: "Anillos en lugar de gráficos del historial";
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Switch {
+                        on: root.view-rings;
+                        toggled => { root.toggle-view(); }
+                    }
+                }
+                HorizontalLayout {
+                    height: 26px;
+                    Text {
+                        text: "Mostrar direcciones IP (ocúltalas al compartir capturas)";
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Switch {
+                        on: root.show-ips;
+                        toggled => { root.toggle-ips(); }
                     }
                 }
             }
