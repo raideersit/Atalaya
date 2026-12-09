@@ -5,7 +5,7 @@ members = ["crates/core", "crates/sensors", "crates/app", "crates/bench"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.95"  # la exige Slint 1.19
 publish = false
 
 [profile.release]

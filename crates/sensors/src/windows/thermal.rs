@@ -94,7 +94,7 @@ impl Source for Thermal {
             }
             if kind == TempKind::Cpu {
                 let cand = (lhm_cpu_rank(&s.name), sensors.len());
-                if best.map_or(true, |b| cand.0 < b.0) {
+                if best.is_none_or(|b| cand.0 < b.0) {
                     best = Some(cand);
                 }
             }
