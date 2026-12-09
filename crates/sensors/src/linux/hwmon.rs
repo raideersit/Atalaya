@@ -112,7 +112,7 @@ impl Source for Thermal {
                     .unwrap_or_else(|| format!("temp{t}"));
                 if kind == TempKind::Cpu {
                     let cand = (parse::cpu_label_rank(&label), sensors.len());
-                    if best_cpu.map_or(true, |b| cand.0 < b.0) {
+                    if best_cpu.is_none_or(|b| cand.0 < b.0) {
                         best_cpu = Some(cand);
                     }
                 }
@@ -152,7 +152,7 @@ impl Source for Thermal {
         // (el `Snapshot` persiste entre muestras).
         let slow_due = self
             .last_slow
-            .map_or(true, |t| now.saturating_duration_since(t) >= SLOW_EVERY);
+            .is_none_or(|t| now.saturating_duration_since(t) >= SLOW_EVERY);
         if slow_due {
             self.last_slow = Some(now);
         }

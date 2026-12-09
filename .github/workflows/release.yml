@@ -29,7 +29,7 @@ jobs:
         run: dnf install -y git gcc pkgconf-pkg-config fontconfig-devel libxkbcommon-devel rust cargo rpm
       - uses: actions/checkout@v4
       - name: Herramienta de RPM
-        run: cargo install cargo-generate-rpm --locked
+        run: cargo install cargo-generate-rpm --version 0.21.1 --locked
       - name: Generar el RPM
         run: PATH="$HOME/.cargo/bin:$PATH" scripts/package-linux.sh rpm
       - name: Comprobar el RPM
@@ -50,12 +50,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev pkg-config libfuse2
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: appimagetool
+      - name: appimagetool (versión fija y huella verificada)
         run: |
-          mkdir -p "$HOME/.local/share/atalaya-tools"
-          curl -fsSL -o "$HOME/.local/share/atalaya-tools/appimagetool-x86_64.AppImage" \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-          chmod +x "$HOME/.local/share/atalaya-tools/appimagetool-x86_64.AppImage"
+          f="$HOME/.local/share/atalaya-tools/appimagetool-x86_64.AppImage"
+          mkdir -p "$(dirname "$f")"
+          curl -fsSL -o "$f" \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $f" | sha256sum -c -
+          chmod +x "$f"
       - name: Generar la AppImage
         run: scripts/package-linux.sh appimage
       - uses: actions/upload-artifact@v4
@@ -73,7 +75,7 @@ jobs:
       - name: Compilar
         run: cargo build --release -p atalaya
       - name: NSIS
-        run: choco install nsis -y --no-progress
+        run: choco install nsis --version=3.13.0 -y --no-progress
       - name: Generar el instalador
         shell: pwsh
         run: |

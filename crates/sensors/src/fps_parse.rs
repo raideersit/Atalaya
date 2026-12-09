@@ -41,7 +41,13 @@ pub fn mangohud_game_name(file: &str) -> Option<&str> {
     if stem.ends_with("_summary") || stem.len() <= 20 {
         return None;
     }
-    let (name, date) = stem.split_at(stem.len() - 20);
+    // El corte es por bytes: si cae en medio de un carácter de varios bytes (ñ, á…), el archivo no
+    // es un registro de MangoHud. Con `split_at` directo, un archivo así cerraría la app (pánico).
+    let cut = stem.len() - 20;
+    if !stem.is_char_boundary(cut) {
+        return None;
+    }
+    let (name, date) = stem.split_at(cut);
     let d = date.as_bytes();
     let shape = d[0] == b'_' && d[5] == b'-' && d[8] == b'-' && d[11] == b'_';
     (shape && !name.is_empty()).then_some(name)
@@ -204,6 +210,13 @@ mod tests {
             None
         );
         assert_eq!(mangohud_game_name("notes.txt"), None);
+        // Nombres con caracteres de varios bytes: ni pánico ni falsos positivos.
+        assert_eq!(
+            mangohud_game_name("Ñandú_2026-12-07_21-32-58.csv"),
+            Some("Ñandú")
+        );
+        assert_eq!(mangohud_game_name("ñabcdefghijklmnopqrs.csv"), None);
+        assert_eq!(mangohud_game_name("ááááááááááááá.csv"), None);
     }
 
     /// Cabecera y filas reales de MangoHud 0.8.2 (capturadas en Fedora con vkcube).

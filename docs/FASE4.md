@@ -57,7 +57,7 @@
   - El juego tiene que lanzarse con MangoHud.
   - MangoHud se inyecta en el juego; no se garantiza cómo reaccione un anticheat.
 - **PresentMon:**
-  - Requiere administrador o el grupo "Performance Log Users".
+  - Requiere el grupo "Performance Log Users". **Desde la Fase 8, Atalaya no lo usa si se ejecuta como administrador** (riesgo de elevación: ver `docs/FASE8.md`).
   - Hay que copiar el ejecutable junto a Atalaya (se podrá empaquetar en la Fase 7).
   - Gasta CPU propia, fuera del presupuesto de Atalaya.
 - **En los dos casos:** el valor es la media de cada intervalo de 1 s, sin percentiles.
