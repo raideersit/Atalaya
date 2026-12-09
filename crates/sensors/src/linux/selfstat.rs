@@ -65,7 +65,7 @@ impl Source for SelfStat {
             .map(|per_sec| (per_sec * 100.0 / CLK_TCK) as f32);
         if self
             .last_pss
-            .map_or(true, |t| now.saturating_duration_since(t) >= PSS_EVERY)
+            .is_none_or(|t| now.saturating_duration_since(t) >= PSS_EVERY)
         {
             self.last_pss = Some(now);
             out.self_stat.ram_bytes = self
