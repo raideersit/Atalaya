@@ -101,7 +101,7 @@ impl Source for MangoHud {
         if self.tail.is_none()
             && self
                 .last_scan
-                .map_or(true, |t| now.saturating_duration_since(t) >= RESCAN)
+                .is_none_or(|t| now.saturating_duration_since(t) >= RESCAN)
         {
             self.last_scan = Some(now);
             if let Some((path, name)) = self.newest_log() {

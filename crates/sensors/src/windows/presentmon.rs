@@ -9,7 +9,11 @@
 //!
 //! Requisitos y límites:
 //! - `PresentMon*.exe` (versión 2.x) junto a `atalaya.exe`; no se incluye todavía (Fase 7).
-//! - ETW exige administrador o pertenecer al grupo "Performance Log Users".
+//! - ETW exige pertenecer al grupo "Performance Log Users" (o administrador).
+//! - **Seguridad:** si Atalaya corre como administrador, el módulo NO lanza PresentMon. El
+//!   ejecutable se busca en la carpeta de Atalaya, que el instalador pone en `%LOCALAPPDATA%` y
+//!   puede modificar cualquier programa del usuario: lanzarlo elevado permitiría a un programa
+//!   sin privilegios conseguirlos dejando ahí un `PresentMon*.exe` falso. Usar el grupo.
 //! - PresentMon gasta su propia CPU: ese coste se mide aparte del presupuesto de Atalaya.
 //!
 //! SIN PROBAR EN HARDWARE TODAVÍA: se verifica en el equipo con Windows 10.
@@ -23,7 +27,12 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use atalaya_core::{Snapshot, Source, SourceId};
+use windows_sys::Win32::Foundation::CloseHandle;
+use windows_sys::Win32::Security::{
+    GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
+};
 use windows_sys::Win32::System::Pipes::{CreatePipe, PeekNamedPipe};
+use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
 use crate::fps_parse::PresentMonCsv;
@@ -46,9 +55,33 @@ fn find_exe() -> Option<PathBuf> {
 }
 
 pub fn setup_hint() -> String {
-    "Copia PresentMon 2.x (PresentMon*.exe) en la carpeta de atalaya.exe y ejecuta Atalaya como \
-     administrador, o agrega tu usuario al grupo \"Performance Log Users\" (requiere cerrar sesión)."
+    "Copia PresentMon 2.x (PresentMon*.exe) en la carpeta de atalaya.exe y agrega tu usuario al grupo \
+     \"Performance Log Users\" (requiere cerrar sesión). Por seguridad no funciona si Atalaya se \
+     ejecuta como administrador."
         .to_owned()
+}
+
+/// ¿Corre este proceso elevado (administrador)? Si no se puede saber, se asume que sí: es el caso
+/// en el que no hay que lanzar nada desde una carpeta que el usuario puede modificar.
+fn is_elevated() -> bool {
+    // SAFETY: token del proceso actual, solo lectura; se cierra antes de salir.
+    unsafe {
+        let mut token = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return true;
+        }
+        let mut e: TOKEN_ELEVATION = std::mem::zeroed();
+        let mut len = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            &mut e as *mut _ as *mut core::ffi::c_void,
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        ) != 0;
+        CloseHandle(token);
+        !ok || e.TokenIsElevated != 0
+    }
 }
 
 fn foreground_pid() -> Option<u32> {
@@ -175,9 +208,10 @@ impl Source for PresentMon {
         SourceId::GameFps
     }
 
-    /// Solo busca el ejecutable: el módulo viene apagado y no se lanza nada aquí.
+    /// Solo busca el ejecutable: el módulo viene apagado y no se lanza nada aquí. Con Atalaya
+    /// elevada no se usa (ver la nota de seguridad arriba).
     fn probe(&mut self, _: &mut Snapshot) -> bool {
-        self.exe = find_exe();
+        self.exe = if is_elevated() { None } else { find_exe() };
         self.exe.is_some()
     }
 
@@ -186,7 +220,7 @@ impl Source for PresentMon {
         if self.child.is_none() {
             let retry_ok = self
                 .failed_at
-                .map_or(true, |t| now.saturating_duration_since(t) >= RETRY);
+                .is_none_or(|t| now.saturating_duration_since(t) >= RETRY);
             if !retry_ok || !self.start() {
                 self.failed_at.get_or_insert(now);
                 out.fps.game_name = None;
