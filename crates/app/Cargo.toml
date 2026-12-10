@@ -25,7 +25,6 @@ i-slint-backend-testing = "1.19.1"
 [package.metadata.generate-rpm]
 name = "atalaya"
 summary = "Panel de rendimiento de bajo consumo"
-# Cambiar al elegirla (docs/FASE7.md).
 license = "GPL-3.0-only"
 url = "https://github.com/raideersit/Atalaya"
 assets = [
