@@ -64,13 +64,13 @@ mod tests {
             cand(
                 "wlo1",
                 Some("10.129.62.25"),
-                &["fe80::73ef:62c3:6866:660c"],
+                &["fe80::a1b2:c3d4:e5f6:7890"],
                 true,
             ),
         ]);
         assert_eq!(n.iface.as_deref(), Some("wlo1"));
         assert_eq!(n.ipv4.as_deref(), Some("10.129.62.25"));
-        assert_eq!(n.ipv6.as_deref(), Some("fe80::73ef:62c3:6866:660c"));
+        assert_eq!(n.ipv6.as_deref(), Some("fe80::a1b2:c3d4:e5f6:7890"));
     }
 
     #[test]
@@ -78,10 +78,10 @@ mod tests {
         let n = pick(vec![cand(
             "wlo1",
             Some("192.168.1.5"),
-            &["fe80::1", "2800:300:1:2::5"],
+            &["fe80::1", "2001:db8:1:2::5"],
             true,
         )]);
-        assert_eq!(n.ipv6.as_deref(), Some("2800:300:1:2::5"));
+        assert_eq!(n.ipv6.as_deref(), Some("2001:db8:1:2::5"));
     }
 
     #[test]
