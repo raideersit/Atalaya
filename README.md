@@ -1,4 +1,8 @@
-# Atalaya
+<p align="center">
+  <img src="packaging/linux/icons/atalaya-256.png" width="128" alt="Icono de Atalaya: una torre de vigilancia con un pulso">
+</p>
+
+<h1 align="center">Atalaya</h1>
 
 Monitor de rendimiento de escritorio para **Windows 10** y **Fedora Linux** que muestra en un solo panel CPU, memoria, GPU, temperaturas, disco, red, ping y FPS, consumiendo casi nada: **menos de 1 % de un núcleo y ~11–30 MB de RAM**, sin escribir a disco.
 
