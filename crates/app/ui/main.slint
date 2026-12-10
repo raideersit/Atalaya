@@ -362,7 +362,7 @@ component CardView inherits Rectangle {
     // Línea de detalle al pie de las tarjetas de anillos y de barras.
     if root.data.kind != 0 : Text {
         x: 12px;
-        y: parent.height - 26px;
+        y: parent.height - 24px;
         width: parent.width - 24px;
         text: root.data.detail;
         color: Theme.muted;
@@ -397,7 +397,7 @@ export component MainWindow inherits Window {
     min-height: 70px;
 
     property <length> card-w: (root.width - 34px) / 2;
-    property <length> card-h: 140px;
+    property <length> card-h: 154px;
 
     if !root.compact : VerticalLayout {
         padding: 12px;
