@@ -2,7 +2,7 @@
 
 Monitor de rendimiento de escritorio para **Windows 10** y **Fedora Linux** que muestra en un solo panel CPU, memoria, GPU, temperaturas, disco, red, ping y FPS, consumiendo casi nada: **menos de 1 % de un núcleo y ~11–30 MB de RAM**, sin escribir a disco.
 
-![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white) ![Slint](https://img.shields.io/badge/Slint-2379F4) <!-- licencia: pendiente de decidir -->
+![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white) ![Slint](https://img.shields.io/badge/Slint-2379F4) ![Licencia](https://img.shields.io/badge/licencia-GPL--3.0-blue)
 
 ## Qué muestra
 - **CPU:** uso total y por núcleo, frecuencia y temperatura.
@@ -37,4 +37,4 @@ El ejecutable queda en `target/release/atalaya`. Paquetes: `scripts/package-linu
 - [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Licencia
-Aún sin decidir (por ahora, todos los derechos reservados). Recomendada: GPL-3.0, por compatibilidad con la licencia GPL de Slint.
+Atalaya se distribuye bajo la [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`). Es compatible con la licencia GPL de Slint, la biblioteca de interfaz que usa.
