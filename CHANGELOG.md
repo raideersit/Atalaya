@@ -4,6 +4,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versión 0
 
 ## [0.1.0] — sin publicar
 ### Añadido
+- **Licencia GPL-3.0** (`LICENSE`); el RPM la declara en lugar de `Proprietary`.
 - **Métricas base** (CPU total y por núcleo, RAM e intercambio, disco, red) con un único hilo recolector, muestreo adaptativo y búferes circulares (Fase 2).
 - **GPU y temperaturas**: NVIDIA por NVML, AMD e Intel por sysfs/D3DKMT; hwmon en Linux y LibreHardwareMonitor en Windows (Fase 3).
 - **Ping** (latencia, jitter, pérdida) y **FPS** propios; módulo opcional de FPS de juegos con MangoHud (Linux) y PresentMon (Windows), apagado por defecto (Fase 4).
