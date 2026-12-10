@@ -18,7 +18,7 @@ use atalaya_core::{Cost, Fan, Snapshot, Source, SourceId, TempKind, TempSensor};
 use serde::Deserialize;
 use wmi::WMIConnection;
 
-use crate::win_math::{lhm_cpu_rank, lhm_kind};
+use crate::win_math::{lhm_cpu_rank, lhm_kind, lhm_label};
 
 const NAMESPACE: &str = "ROOT\\LibreHardwareMonitor";
 const FILTER: &str = "SensorType='Temperature' OR SensorType='Fan'";
@@ -99,7 +99,7 @@ impl Source for Thermal {
                 }
             }
             sensors.push(TempSensor {
-                label: s.name,
+                label: lhm_label(&s.parent, &s.name, kind),
                 kind,
                 temp_c: None,
             });
