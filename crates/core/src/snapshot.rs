@@ -19,6 +19,9 @@ pub struct Snapshot {
     pub ping: Vec<PingHost>,
     pub fps: Fps,
     pub self_stat: SelfStat,
+    /// Un elemento por disco o partición con un sistema de archivos real.
+    pub disk_space: Vec<DiskSpace>,
+    pub net_info: NetInfo,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -181,6 +184,23 @@ pub struct SelfStat {
     pub ram_bytes: Option<u64>,
 }
 
+/// Espacio de un disco o partición, en bytes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DiskSpace {
+    /// Punto de montaje en Linux (`/`, `/home`) o letra de unidad en Windows (`C:`).
+    pub name: String,
+    pub used: u64,
+    pub total: u64,
+}
+
+/// Interfaz de red principal y sus direcciones. `None` = N/D (sin interfaz activa).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NetInfo {
+    pub iface: Option<String>,
+    pub ipv4: Option<String>,
+    pub ipv6: Option<String>,
+}
+
 impl Snapshot {
     /// Vuelve a "N/D" los campos de una fuente (por ejemplo, al desactivarla).
     /// Conserva el tamaño de los vectores y las etiquetas para no reasignar.
@@ -212,6 +232,8 @@ impl Snapshot {
                 }
             }
             SourceId::SelfStat => self.self_stat = SelfStat::default(),
+            SourceId::DiskSpace => self.disk_space.clear(),
+            SourceId::NetInfo => self.net_info = NetInfo::default(),
             SourceId::AppFps => self.fps.app = None,
             SourceId::GameFps => {
                 self.fps.game = None;

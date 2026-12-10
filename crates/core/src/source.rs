@@ -26,10 +26,14 @@ pub enum SourceId {
     GameFps,
     /// Consumo propio de Atalaya (CPU y RAM): autodiagnóstico.
     SelfStat,
+    /// Espacio usado de cada disco o partición (lento: cambia en minutos, no en segundos).
+    DiskSpace,
+    /// Interfaz de red principal, con su nombre y sus direcciones IP.
+    NetInfo,
 }
 
 impl SourceId {
-    pub const COUNT: usize = 11;
+    pub const COUNT: usize = 13;
     pub const ALL: [SourceId; Self::COUNT] = [
         SourceId::Cpu,
         SourceId::CpuCores,
@@ -42,6 +46,8 @@ impl SourceId {
         SourceId::AppFps,
         SourceId::GameFps,
         SourceId::SelfStat,
+        SourceId::DiskSpace,
+        SourceId::NetInfo,
     ];
 
     pub const fn index(self) -> usize {
@@ -61,6 +67,8 @@ impl SourceId {
             SourceId::AppFps => "app_fps",
             SourceId::GameFps => "game_fps",
             SourceId::SelfStat => "self_stat",
+            SourceId::DiskSpace => "disk_space",
+            SourceId::NetInfo => "net_info",
         }
     }
 }

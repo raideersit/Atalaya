@@ -25,6 +25,44 @@ pub fn lhm_kind(parent: &str) -> Option<TempKind> {
     }
 }
 
+/// Etiqueta legible de un sensor de LibreHardwareMonitor. Muchos se llaman solo «Temperature» o
+/// «Temperature 1»: sin el hardware que los contiene no se distinguen (disco 1, disco 2, placa…).
+pub fn lhm_label(parent: &str, name: &str, kind: TempKind) -> String {
+    let base = name.replace("Temperature", "");
+    let base = base.trim();
+    let join = |head: String| {
+        if base.is_empty() {
+            head
+        } else {
+            format!("{head} {base}")
+        }
+    };
+    let idx = parent
+        .rsplit('/')
+        .next()
+        .and_then(|n| n.parse::<u32>().ok());
+    match kind {
+        TempKind::Cpu => name.to_string(),
+        TempKind::Disk => join(match idx {
+            Some(i) => format!("Disco {}", i + 1),
+            None => "Disco".to_string(),
+        }),
+        TempKind::Board => join("Placa".to_string()),
+        TempKind::Other => {
+            let hw = parent
+                .trim_start_matches('/')
+                .split('/')
+                .next()
+                .unwrap_or("");
+            join(if hw.is_empty() {
+                "Sensor".to_string()
+            } else {
+                hw.to_string()
+            })
+        }
+    }
+}
+
 /// Prioridad para elegir LA temperatura de CPU entre los sensores de LibreHardwareMonitor
 /// (menor es mejor).
 pub fn lhm_cpu_rank(name: &str) -> u8 {
@@ -97,6 +135,38 @@ mod tests {
         assert_eq!(lhm_kind("/battery/0"), Some(TempKind::Other));
         assert!(lhm_cpu_rank("CPU Package") < lhm_cpu_rank("Core Max"));
         assert!(lhm_cpu_rank("Core Max") < lhm_cpu_rank("CPU Core #1"));
+    }
+
+    #[test]
+    fn lhm_labels_are_distinguishable() {
+        assert_eq!(
+            lhm_label("/nvme/0", "Temperature", TempKind::Disk),
+            "Disco 1"
+        );
+        assert_eq!(
+            lhm_label("/nvme/1", "Temperature 1", TempKind::Disk),
+            "Disco 2 1"
+        );
+        assert_eq!(
+            lhm_label("/hdd/0", "Composite", TempKind::Disk),
+            "Disco 1 Composite"
+        );
+        assert_eq!(
+            lhm_label("/lpc/nct6798d", "Temperature #2", TempKind::Board),
+            "Placa #2"
+        );
+        assert_eq!(
+            lhm_label("/lpc/nct6798d", "Temperature", TempKind::Board),
+            "Placa"
+        );
+        assert_eq!(
+            lhm_label("/intelcpu/0", "CPU Package", TempKind::Cpu),
+            "CPU Package"
+        );
+        assert_eq!(
+            lhm_label("/battery/0", "Temperature", TempKind::Other),
+            "battery"
+        );
     }
 
     #[test]

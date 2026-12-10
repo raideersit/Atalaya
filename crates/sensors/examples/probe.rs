@@ -68,6 +68,22 @@ fn main() {
                 g.fan_pct.map_or(String::new(), |p| format!("{p:.0}%")),
             );
         }
+        for d in &snap.disk_space {
+            println!(
+                "  disco {:<14} usado {:.1} GiB de {:.1} GiB ({:.0} %)",
+                d.name,
+                d.used as f64 / 1073741824.0,
+                d.total as f64 / 1073741824.0,
+                d.used as f64 / d.total as f64 * 100.0
+            );
+        }
+        let n = &snap.net_info;
+        println!(
+            "  red {} | IPv4 {} | IPv6 {}",
+            n.iface.as_deref().unwrap_or("N/D"),
+            n.ipv4.as_deref().unwrap_or("N/D"),
+            n.ipv6.as_deref().unwrap_or("N/D")
+        );
         let ms = |v: Option<f32>| v.map_or("N/D".into(), |x| format!("{x:.1} ms"));
         for p in &snap.ping {
             println!(

@@ -86,3 +86,9 @@ No hace falta corregir nada para cumplir el presupuesto. Si en la Fase 6 se busc
    - Medir con `scripts/measure.ps1` en los tres modos. Con LHM, medir también el CPU de LHM con y sin Atalaya (la consulta WMI se cobra en su proceso).
 2. **Linux con NVIDIA o Intel**: el código existe y está probado con un sysfs falso, pero ningún equipo disponible lo ejecuta de verdad (el equipo con Windows 10 solo lleva Windows).
 3. Ventiladores de placa en sobremesa (`nct6775`, `it87`): sin equipo para probarlo.
+
+## Hallazgo en Windows 10 (2026-12-09): LibreHardwareMonitor 0.9.6 no expone WMI
+Se descargó LibreHardwareMonitor v0.9.6 (oficial, `LibreHardwareMonitor.zip`) y se abrió como administrador: **no existe el espacio de nombres `root\LibreHardwareMonitor`** y los binarios no contienen el proveedor WMI. `windows/thermal.rs` lee justo de ahí, así que con esa versión las temperaturas salen siempre «N/D». Sin probar: versiones antiguas (0.9.3 o anteriores) y la alternativa de leer los sensores por otro medio (su biblioteca `LibreHardwareMonitorLib` o su servidor web). Decisión pendiente del usuario.
+
+### Con LibreHardwareMonitor 0.9.3 sí funciona (2026-12-09)
+`LibreHardwareMonitor-net472.zip` v0.9.3, abierto como administrador: **expone `root\LibreHardwareMonitor`** (16 sensores de temperatura en este equipo). Atalaya muestra «CPU 65 °C» y la temperatura en el anillo de la CPU y de la GPU. **Cosmético:** el detalle de Temperaturas lista sensores sin nombre útil («Temperature 27 °C · Temperature 38 °C»). **Coste (W1):** Atalaya con LHM 0,38 % de un núcleo y 29 MB (sin LHM: 0,37 %); el proceso de LHM pasa de 1,20 % a 1,73 % de un núcleo mientras Atalaya lo consulta, es decir, unos 0,5 % extra que se cobran en LHM y no en Atalaya. Conclusión: usar la **0.9.3 (o anterior)** hasta que se cambie el método de lectura; documentarlo en la guía de instalación.
