@@ -22,9 +22,9 @@ pub use ping::{PingWindow, PING_TIMEOUT, PING_WINDOW};
 pub use rate::{cpu_usage, CpuTimes, RateCalc, WindowedRate, MAX_GAP};
 pub use ring::RingBuffer;
 pub use scheduler::{Scheduler, SourceSet, SLACK};
-pub use settings::{Settings, ThemePref, Widget, MAX_PING_HOSTS};
+pub use settings::{Settings, ThemePref, ViewMode, Widget, MAX_PING_HOSTS};
 pub use snapshot::{
-    Core, Cpu, Disk, Fan, Fps, Gpu, GpuPower, GpuVendor, Memory, Net, PingHost, SelfStat, Snapshot,
-    TempKind, TempSensor, Thermal,
+    Core, Cpu, Disk, DiskSpace, Fan, Fps, Gpu, GpuPower, GpuVendor, Memory, Net, NetInfo, PingHost,
+    SelfStat, Snapshot, TempKind, TempSensor, Thermal,
 };
 pub use source::{Cost, Source, SourceId};

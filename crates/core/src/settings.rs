@@ -42,6 +42,31 @@ impl ThemePref {
     }
 }
 
+/// Cómo se dibujan las tarjetas: anillos con el valor actual, o gráficos con el historial.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ViewMode {
+    #[default]
+    Rings,
+    Graphs,
+}
+
+impl ViewMode {
+    pub const fn key(self) -> &'static str {
+        match self {
+            ViewMode::Rings => "rings",
+            ViewMode::Graphs => "graphs",
+        }
+    }
+
+    fn parse(s: &str) -> Option<Self> {
+        match s {
+            "rings" => Some(ViewMode::Rings),
+            "graphs" => Some(ViewMode::Graphs),
+            _ => None,
+        }
+    }
+}
+
 /// Un widget del panel. Cada uno enciende las fuentes que necesita: lo que está apagado no se
 /// consulta (CLAUDE.md, presupuesto).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -102,8 +127,8 @@ impl Widget {
             Widget::Memory => &[SourceId::Memory],
             Widget::Gpu => &[SourceId::Gpu],
             Widget::Thermal => &[SourceId::Thermal],
-            Widget::Disk => &[SourceId::Disk],
-            Widget::Network => &[SourceId::Network],
+            Widget::Disk => &[SourceId::Disk, SourceId::DiskSpace],
+            Widget::Network => &[SourceId::Network, SourceId::NetInfo],
             Widget::Ping => &[SourceId::Ping],
             Widget::Fps => &[SourceId::AppFps],
             Widget::GameFps => &[SourceId::GameFps],
@@ -124,6 +149,9 @@ impl Widget {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub theme: ThemePref,
+    pub view: ViewMode,
+    /// Mostrar las direcciones IP en la tarjeta de red (conviene ocultarlas al compartir capturas).
+    pub show_ips: bool,
     /// Vista compacta: un widget pequeño con lo esencial y muestreo de 5 s.
     pub compact: bool,
     widgets: [bool; Widget::COUNT],
@@ -138,6 +166,8 @@ impl Default for Settings {
         }
         Self {
             theme: ThemePref::System,
+            view: ViewMode::Rings,
+            show_ips: true,
             compact: false,
             widgets,
             ping_hosts: Config::default().ping_hosts,
@@ -180,6 +210,8 @@ impl Settings {
             "theme = \"{}\"   # system | light | dark",
             self.theme.key()
         );
+        let _ = writeln!(s, "view = \"{}\"   # rings | graphs", self.view.key());
+        let _ = writeln!(s, "show_ips = {}", self.show_ips);
         let _ = writeln!(s, "compact = {}", self.compact);
         let hosts: Vec<String> = self.ping_hosts.iter().map(|h| format!("\"{h}\"")).collect();
         let _ = writeln!(s, "ping_hosts = [{}]", hosts.join(", "));
@@ -211,6 +243,16 @@ impl Settings {
                 ("", "theme") => {
                     if let Some(t) = unquote(value).and_then(ThemePref::parse) {
                         out.theme = t;
+                    }
+                }
+                ("", "view") => {
+                    if let Some(v) = unquote(value).and_then(ViewMode::parse) {
+                        out.view = v;
+                    }
+                }
+                ("", "show_ips") => {
+                    if let Some(b) = parse_bool(value) {
+                        out.show_ips = b;
                     }
                 }
                 ("", "compact") => {
@@ -294,6 +336,8 @@ mod tests {
     fn round_trip_keeps_everything() {
         let mut s = Settings {
             theme: ThemePref::Dark,
+            view: ViewMode::Graphs,
+            show_ips: false,
             compact: true,
             ping_hosts: vec!["9.9.9.9".parse().unwrap(), "::1".parse().unwrap()],
             ..Settings::default()
@@ -313,6 +357,27 @@ mod tests {
         assert!(!c.get(SourceId::Network).enabled);
         assert_eq!(c.get(SourceId::Network).interval(Mode::Visible), None);
         assert!(c.get(SourceId::Memory).enabled);
+    }
+
+    #[test]
+    fn disk_and_network_widgets_also_enable_their_slow_sources() {
+        let mut s = Settings::default();
+        let c = s.config();
+        assert!(c.get(SourceId::DiskSpace).enabled && c.get(SourceId::NetInfo).enabled);
+        s.set_widget(Widget::Disk, false);
+        s.set_widget(Widget::Network, false);
+        let c = s.config();
+        assert!(!c.get(SourceId::DiskSpace).enabled && !c.get(SourceId::NetInfo).enabled);
+    }
+
+    #[test]
+    fn view_defaults_to_rings_and_invalid_values_are_ignored() {
+        assert_eq!(Settings::default().view, ViewMode::Rings);
+        assert!(Settings::default().show_ips);
+        let s = Settings::parse("view = \"cubos\"\nshow_ips = no");
+        assert_eq!((s.view, s.show_ips), (ViewMode::Rings, true));
+        let s = Settings::parse("view = \"graphs\"\nshow_ips = false");
+        assert_eq!((s.view, s.show_ips), (ViewMode::Graphs, false));
     }
 
     #[test]

@@ -101,3 +101,6 @@ Dentro del presupuesto en todos los escenarios.
    - Medir Atalaya con `--game-fps` y, aparte, la CPU del propio PresentMon.
    - FPS propios en Windows: que el contador de `RedrawRequested` dé ~1 FPS en reposo.
 2. Ping IPv6 a un host remoto: en Linux se probó con `::1`; en Windows no se ha probado.
+
+## Prueba de PresentMon en Windows 10 (2026-12-09)
+Con PresentMon 2.6.1 (oficial, `PresentMon-2.6.1-x64.exe`): los argumentos que usa Atalaya (`--output_stdout`, `--no_console_stats`, `--v1_metrics`, `--session_name`, `--stop_existing_session`, y `--terminate_existing_session` al cerrar) **existen y se aceptan**. Sin elevación y sin pertenecer al grupo «Performance Log Users» falla con `access denied` al iniciar la sesión ETW, como documenta la Fase 8; no quedaron sesiones ETW. **Sin probar:** capturar FPS de un juego y medir el coste propio de PresentMon (requiere añadir al usuario a ese grupo).

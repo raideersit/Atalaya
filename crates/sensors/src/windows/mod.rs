@@ -12,10 +12,12 @@
 
 mod cpu;
 mod disk;
+mod diskspace;
 mod freq;
 mod gpu;
 mod memory;
 mod net;
+mod netinfo;
 mod ping;
 mod presentmon;
 mod selfstat;
@@ -37,5 +39,7 @@ pub fn sources(config: &Config) -> Vec<Box<dyn Source>> {
         Box::new(ping::Ping::new(&config.ping_hosts)),
         Box::new(presentmon::PresentMon::default()),
         Box::new(selfstat::SelfStat::default()),
+        Box::new(diskspace::DiskSpaceSource),
+        Box::new(netinfo::NetInfoSource),
     ]
 }

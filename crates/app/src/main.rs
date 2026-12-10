@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use atalaya_core::{Collector, FrameCounter, Mode, Settings, State, ThemePref, Widget};
+use atalaya_core::{Collector, FrameCounter, Mode, Settings, State, ThemePref, ViewMode, Widget};
 use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
 use slint::{
     ComponentHandle, LogicalSize, Model, ModelRc, SharedString, Timer, TimerMode, VecModel,
@@ -21,7 +21,7 @@ use slint::{
 
 slint::include_modules!();
 
-const FULL_SIZE: (f32, f32) = (660.0, 600.0);
+const FULL_SIZE: (f32, f32) = (660.0, 680.0);
 /// Si tras pedir un redibujo no llega ningún cuadro en este tiempo, la ventana no se está
 /// mostrando (minimizada, tapada o en otro escritorio) aunque el sistema no lo avise.
 const STALL: Duration = Duration::from_secs(3);
@@ -29,6 +29,9 @@ const COMPACT_SIZE: (f32, f32) = (490.0, 72.0);
 /// Bit del modo compacto en la máscara compartida con el hilo recolector (los bits 0..9 son los
 /// widgets activos).
 const COMPACT_BIT: u32 = 1 << 16;
+/// Vista de anillos (en vez de gráficos) y direcciones IP visibles.
+const RINGS_BIT: u32 = 1 << 17;
+const IPS_BIT: u32 = 1 << 18;
 
 const WIDGET_NAMES: [&str; Widget::COUNT] = [
     "CPU",
@@ -45,6 +48,12 @@ const WIDGET_NAMES: [&str; Widget::COUNT] = [
 
 fn flags_of(s: &Settings) -> u32 {
     let mut f = if s.compact { COMPACT_BIT } else { 0 };
+    if s.view == ViewMode::Rings {
+        f |= RINGS_BIT;
+    }
+    if s.show_ips {
+        f |= IPS_BIT;
+    }
     for w in Widget::ALL {
         if s.widget(w) {
             f |= 1 << w.index();
@@ -61,10 +70,14 @@ fn debug_events() -> bool {
 /// - `--config RUTA`: usa otro archivo de preferencias (no toca el del usuario).
 /// - `--mode=compact|background`: fuerza ese modo (sin guardarlo).
 /// - `--settings`: abre el panel de widgets al arrancar (útil para capturas).
+/// - `--snapshot=SEGUNDOS:RUTA.ppm`: a los SEGUNDOS guarda una imagen de **su propia ventana** y
+///   se cierra. Para documentar y probar la interfaz sin capturar la pantalla (que podría
+///   incluir otras ventanas del usuario).
 struct Args {
     config: Option<PathBuf>,
     mode: Option<Mode>,
     open_settings: bool,
+    snapshot: Option<(u64, PathBuf)>,
 }
 
 fn parse_args() -> Args {
@@ -72,6 +85,7 @@ fn parse_args() -> Args {
         config: None,
         mode: None,
         open_settings: false,
+        snapshot: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -79,6 +93,10 @@ fn parse_args() -> Args {
             a.open_settings = true;
         } else if arg == "--config" {
             a.config = it.next().map(PathBuf::from);
+        } else if let Some(v) = arg.strip_prefix("--snapshot=") {
+            a.snapshot = v
+                .split_once(':')
+                .and_then(|(secs, path)| Some((secs.parse().ok()?, PathBuf::from(path))));
         } else if let Some(m) = arg.strip_prefix("--mode=") {
             a.mode = match m {
                 "compact" => Some(Mode::Compact),
@@ -192,19 +210,49 @@ fn build(st: &State, f: u32, hint: &str) -> (Vec<view::CardView>, String) {
     if f & COMPACT_BIT != 0 {
         (Vec::new(), view::compact_line(st, enabled))
     } else {
-        (view::build_cards(st, enabled, hint), String::new())
+        let opts = view::ViewOpts {
+            rings: f & RINGS_BIT != 0,
+            show_ips: f & IPS_BIT != 0,
+        };
+        (view::build_cards(st, enabled, hint, opts), String::new())
     }
 }
 
 fn to_card(c: view::CardView) -> Card {
+    let ring = |i: usize| c.rings.get(i);
+    let bar = |i: usize| c.bars.get(i);
     Card {
         id: c.widget.index() as i32,
         title: c.title.into(),
-        value: c.value.into(),
-        detail: c.detail.into(),
-        graph: c.graph.into(),
-        graph2: c.graph2.into(),
+        kind: match c.kind {
+            view::Kind::Text => 0,
+            view::Kind::Rings => 1,
+            view::Kind::Bars => 2,
+        },
+        value: c.value.clone().into(),
+        detail: c.detail.clone().into(),
+        graph: c.graph.clone().into(),
+        graph2: c.graph2.clone().into(),
         show_graph: c.show_graph,
+        ring_a_label: ring(0).map_or("", |r| r.label.as_str()).into(),
+        ring_a: ring(0).map_or(-1.0, |r| r.value),
+        ring_a_text: ring(0).map_or("", |r| r.text.as_str()).into(),
+        ring_a_sub: ring(0).map_or("", |r| r.sub.as_str()).into(),
+        has_ring_b: ring(1).is_some(),
+        ring_b_label: ring(1).map_or("", |r| r.label.as_str()).into(),
+        ring_b: ring(1).map_or(-1.0, |r| r.value),
+        ring_b_text: ring(1).map_or("", |r| r.text.as_str()).into(),
+        ring_b_sub: ring(1).map_or("", |r| r.sub.as_str()).into(),
+        bar_count: c.bars.len() as i32,
+        bar1_label: bar(0).map_or("", |b| b.label.as_str()).into(),
+        bar1: bar(0).map_or(0.0, |b| b.value),
+        bar1_text: bar(0).map_or("", |b| b.text.as_str()).into(),
+        bar2_label: bar(1).map_or("", |b| b.label.as_str()).into(),
+        bar2: bar(1).map_or(0.0, |b| b.value),
+        bar2_text: bar(1).map_or("", |b| b.text.as_str()).into(),
+        bar3_label: bar(2).map_or("", |b| b.label.as_str()).into(),
+        bar3: bar(2).map_or(0.0, |b| b.value),
+        bar3_text: bar(2).map_or("", |b| b.text.as_str()).into(),
     }
 }
 
@@ -228,6 +276,20 @@ fn apply(w: &MainWindow, cards: Vec<view::CardView>, line: String) {
         Some(vm) => vm.set_vec(rows),
         None => w.set_cards(ModelRc::new(VecModel::from(rows))),
     }
+}
+
+/// Guarda la imagen como PPM (sin dependencias); `magick x.ppm x.png` la convierte.
+fn write_ppm(
+    path: &std::path::Path,
+    img: &slint::SharedPixelBuffer<slint::Rgba8Pixel>,
+) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
+    write!(f, "P6\n{} {}\n255\n", img.width(), img.height())?;
+    for p in img.as_slice() {
+        f.write_all(&[p.r, p.g, p.b])?;
+    }
+    f.flush()
 }
 
 fn theme_index(t: ThemePref) -> i32 {
@@ -264,6 +326,41 @@ fn wire(window: &MainWindow, ui: &Rc<Ui>, hint: &str) {
             {
                 vm.set_row_data(i as usize, on);
             }
+            ui.persist();
+            ui.refresh(&win, &hint);
+        }
+    });
+
+    window.on_toggle_view({
+        let (ui, weak, hint) = (Rc::clone(ui), weak.clone(), hint.clone());
+        move || {
+            let Some(win) = weak.upgrade() else { return };
+            let rings = {
+                let mut s = ui.settings.borrow_mut();
+                s.view = match s.view {
+                    ViewMode::Rings => ViewMode::Graphs,
+                    ViewMode::Graphs => ViewMode::Rings,
+                };
+                ui.flags.store(flags_of(&s), Ordering::Relaxed);
+                s.view == ViewMode::Rings
+            };
+            win.set_view_rings(rings);
+            ui.persist();
+            ui.refresh(&win, &hint);
+        }
+    });
+
+    window.on_toggle_ips({
+        let (ui, weak, hint) = (Rc::clone(ui), weak.clone(), hint.clone());
+        move || {
+            let Some(win) = weak.upgrade() else { return };
+            let on = {
+                let mut s = ui.settings.borrow_mut();
+                s.show_ips = !s.show_ips;
+                ui.flags.store(flags_of(&s), Ordering::Relaxed);
+                s.show_ips
+            };
+            win.set_show_ips(on);
             ui.persist();
             ui.refresh(&win, &hint);
         }
@@ -330,6 +427,8 @@ fn main() -> Result<(), slint::PlatformError> {
         .global::<Theme>()
         .set_pref(theme_index(settings.theme));
     window.set_compact(settings.compact);
+    window.set_view_rings(settings.view == ViewMode::Rings);
+    window.set_show_ips(settings.show_ips);
     window.set_settings_open(args.open_settings);
     window.set_widget_names(ModelRc::new(VecModel::from(
         WIDGET_NAMES.map(SharedString::from).to_vec(),
@@ -399,6 +498,23 @@ fn main() -> Result<(), slint::PlatformError> {
 
     wire(&window, &ui, &hint);
 
+    if let Some((secs, path)) = args.snapshot.clone() {
+        let weak = window.as_weak();
+        Timer::single_shot(Duration::from_secs(secs), move || {
+            if let Some(w) = weak.upgrade() {
+                match w.window().take_snapshot() {
+                    Ok(img) => {
+                        if let Err(e) = write_ppm(&path, &img) {
+                            eprintln!("atalaya: no se pudo guardar la imagen: {e}");
+                        }
+                    }
+                    Err(e) => eprintln!("atalaya: no se pudo capturar la ventana: {e}"),
+                }
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
+
     // Visibilidad: lo que no se ve no se actualiza ni se muestrea con intervalos de panel.
     window.window().on_winit_window_event({
         let ui = Rc::clone(&ui);
@@ -415,7 +531,18 @@ fn main() -> Result<(), slint::PlatformError> {
                     ui.occluded.set(*o);
                     ui.sync_mode(w);
                 }
-                WindowEvent::Resized(_) | WindowEvent::Focused(_) => ui.sync_mode(w),
+                // Este gancho corre ANTES de que Slint actualice el tamaño y el estado de minimizado
+                // (en Windows eso dejaba el modo un evento atrasado: no pasaba a segundo plano al
+                // minimizar o no volvía al restaurar). Se reevalúa tras procesar el evento.
+                WindowEvent::Resized(_) | WindowEvent::Focused(_) => {
+                    ui.sync_mode(w);
+                    let ui = Rc::clone(&ui);
+                    slint::Timer::single_shot(Duration::ZERO, move || {
+                        if let Some(win) = ui.weak.upgrade() {
+                            ui.sync_mode(win.window());
+                        }
+                    });
+                }
                 _ => {}
             }
             EventResult::Propagate
@@ -554,6 +681,30 @@ mod tests {
         assert!(!ui.probe_pending.get());
         assert!(!ui.stalled.get());
         assert_eq!(ui.mode.get(), Mode::Visible);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn view_and_ip_switches_update_flags_window_and_file() {
+        let (win, ui, path) = setup("view");
+        // Por defecto: anillos y direcciones visibles.
+        assert_ne!(ui.flags.load(Ordering::Relaxed) & RINGS_BIT, 0);
+        assert_ne!(ui.flags.load(Ordering::Relaxed) & IPS_BIT, 0);
+        win.invoke_toggle_view();
+        assert_eq!(
+            ui.flags.load(Ordering::Relaxed) & RINGS_BIT,
+            0,
+            "máscara compartida"
+        );
+        assert!(!win.get_view_rings());
+        assert_eq!(store::load(&path).view, ViewMode::Graphs, "guardado");
+        win.invoke_toggle_ips();
+        assert_eq!(ui.flags.load(Ordering::Relaxed) & IPS_BIT, 0);
+        assert!(!win.get_show_ips());
+        assert!(!store::load(&path).show_ips);
+        win.invoke_toggle_view();
+        assert!(win.get_view_rings());
+        assert_eq!(store::load(&path).view, ViewMode::Rings);
         let _ = std::fs::remove_file(&path);
     }
 }
