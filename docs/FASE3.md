@@ -86,3 +86,6 @@ No hace falta corregir nada para cumplir el presupuesto. Si en la Fase 6 se busc
    - Medir con `scripts/measure.ps1` en los tres modos. Con LHM, medir también el CPU de LHM con y sin Atalaya (la consulta WMI se cobra en su proceso).
 2. **Linux con NVIDIA o Intel**: el código existe y está probado con un sysfs falso, pero ningún equipo disponible lo ejecuta de verdad (el equipo con Windows 10 solo lleva Windows).
 3. Ventiladores de placa en sobremesa (`nct6775`, `it87`): sin equipo para probarlo.
+
+## Hallazgo en Windows 10 (2026-12-09): LibreHardwareMonitor 0.9.6 no expone WMI
+Se descargó LibreHardwareMonitor v0.9.6 (oficial, `LibreHardwareMonitor.zip`) y se abrió como administrador: **no existe el espacio de nombres `root\LibreHardwareMonitor`** y los binarios no contienen el proveedor WMI. `windows/thermal.rs` lee justo de ahí, así que con esa versión las temperaturas salen siempre «N/D». Sin probar: versiones antiguas (0.9.3 o anteriores) y la alternativa de leer los sensores por otro medio (su biblioteca `LibreHardwareMonitorLib` o su servidor web). Decisión pendiente del usuario.

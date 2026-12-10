@@ -46,7 +46,7 @@ Marca cada casilla al probarla. Los paquetes salen de la CI (Actions → **Paque
 - [x] **Discos y red nuevos:** salen C: y G:, y la red muestra Ethernet con IPv4 e IPv6. *(2026-12-09)*
 - [x] **Detección de ventana oculta:** minimizar → Background y restaurar → Visible (probado con mensajes del sistema tras corregir un desfase de un evento). Falta probar tapar con otra ventana y con el ratón.
 - [ ] GPU: NVIDIA (NVML) **probada** (GTX 1050: uso, temperatura y VRAM, sin duplicados). Intel (D3DKMT) sin probar: este equipo no la tiene.
-- [ ] Temperaturas: con LibreHardwareMonitor abierto como administrador salen valores; sin él, "N/D" sin errores.
+- [ ] Temperaturas: con LibreHardwareMonitor abierto como administrador salen valores; sin él, "N/D" sin errores. **Con LHM 0.9.6 salen N/D aunque esté abierto** (no crea el espacio WMI; ver `docs/FASE3.md`).
 - [ ] Ping a `1.1.1.1` y `8.8.8.8` coincide con `ping.exe`. *(Funciona: 20 ms y 18 ms; falta compararlo con `ping.exe`.)*
-- [ ] FPS de un juego con PresentMon (opcional): ver `docs/FASE4.md`.
+- [ ] FPS de un juego con PresentMon (opcional): ver `docs/FASE4.md`. Argumentos verificados con PresentMon 2.6.1; falla con `access denied` sin el grupo «Performance Log Users»; captura con un juego sin probar.
 - [x] Perfilado por hilo (`scripts\profile.ps1 -Exe …talaya.exe -Attribute`): por defecto 0,27 % de un núcleo, compacto 0,06 %; el widget más caro, 0,17 % (GPU y Disco). Temperaturas sin medir (sin LibreHardwareMonitor).
