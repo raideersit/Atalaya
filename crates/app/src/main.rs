@@ -531,7 +531,18 @@ fn main() -> Result<(), slint::PlatformError> {
                     ui.occluded.set(*o);
                     ui.sync_mode(w);
                 }
-                WindowEvent::Resized(_) | WindowEvent::Focused(_) => ui.sync_mode(w),
+                // Este gancho corre ANTES de que Slint actualice el tamaño y el estado de minimizado
+                // (en Windows eso dejaba el modo un evento atrasado: no pasaba a segundo plano al
+                // minimizar o no volvía al restaurar). Se reevalúa tras procesar el evento.
+                WindowEvent::Resized(_) | WindowEvent::Focused(_) => {
+                    ui.sync_mode(w);
+                    let ui = Rc::clone(&ui);
+                    slint::Timer::single_shot(Duration::ZERO, move || {
+                        if let Some(win) = ui.weak.upgrade() {
+                            ui.sync_mode(win.window());
+                        }
+                    });
+                }
                 _ => {}
             }
             EventResult::Propagate
