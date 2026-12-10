@@ -63,13 +63,13 @@ mod tests {
             cand("enp3s0", None, &["fe80::1"], true),
             cand(
                 "wlo1",
-                Some("10.129.62.25"),
+                Some("192.0.2.10"),
                 &["fe80::a1b2:c3d4:e5f6:7890"],
                 true,
             ),
         ]);
         assert_eq!(n.iface.as_deref(), Some("wlo1"));
-        assert_eq!(n.ipv4.as_deref(), Some("10.129.62.25"));
+        assert_eq!(n.ipv4.as_deref(), Some("192.0.2.10"));
         assert_eq!(n.ipv6.as_deref(), Some("fe80::a1b2:c3d4:e5f6:7890"));
     }
 
