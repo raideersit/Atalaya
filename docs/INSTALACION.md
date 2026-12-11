@@ -1,5 +1,7 @@
 # Guía de instalación
 
+Descarga el paquete de tu sistema desde [Releases](https://github.com/raideersit/Atalaya/releases) y verifica su huella con `SHA256SUMS`.
+
 ## Windows 10
 1. Descarga `Atalaya-0.1.0-setup.exe` (Actions → **Paquetes** → artefacto `atalaya-windows-instalador`).
 2. Ejecútalo. **No pide administrador**: instala solo para tu usuario en `%LOCALAPPDATA%\Programs\Atalaya`, con acceso directo en el menú Inicio.
