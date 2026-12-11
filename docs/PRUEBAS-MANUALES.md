@@ -39,7 +39,7 @@ Marca cada casilla al probarla. Los paquetes salen de la CI (Actions → **Paque
 - [x] Instala en `%LOCALAPPDATA%\Programs\Atalaya` y crea el acceso directo en el menú Inicio.
 - [ ] La casilla final "Abrir Atalaya" abre el panel.
 - [x] Atalaya aparece en *Configuración → Aplicaciones* (clave en HKCU) y se desinstala sin dejar carpeta, menú ni registro. *(probado con `desinstalar.exe /S`)*
-- [ ] Tras desinstalar, `%APPDATA%\atalaya\config.toml` **sigue existiendo**.
+- [x] Tras desinstalar, `%APPDATA%\atalaya\config.toml` **sigue existiendo**. *(2026-12-11, instalador de la release v0.1.0, hash SHA-256 verificado contra `SHA256SUMS`; instalación y desinstalación silenciosas con un `config.toml` creado a mano. Falta el asistente gráfico y la casilla «Abrir Atalaya».)*
 
 ### Comportamiento
 - [ ] Todo lo de la lista de Linux. `scripts\measure.ps1` (300 s, anillos): 0,37 % de un núcleo, 29 MB, 0 bytes escritos. Tema y modo compacto sin probar a mano.
