@@ -23,6 +23,8 @@ Si un sensor no existe, se muestra **N/D**: Atalaya nunca inventa valores.
 Un solo hilo recolector con muestreo adaptativo (1 s con el panel visible, 5 s en compacto, pausa si está oculto o minimizado), lectura directa de `/proc`, sysfs y APIs nativas (sin lanzar procesos por muestra), historial en búferes circulares en memoria e interfaz Slint con renderizador por software. Detalle y cifras en [`docs/CONSUMO.md`](docs/CONSUMO.md).
 
 ## Instalación
+Las versiones están en la página de [**Releases**](https://github.com/raideersit/Atalaya/releases): instalador de Windows, RPM de Fedora y AppImage, con sus sumas de verificación.
+
 Guía por sistema en [`docs/INSTALACION.md`](docs/INSTALACION.md): instalador `.exe` (Windows, sin administrador), RPM y AppImage (Fedora).
 
 ## Compilar

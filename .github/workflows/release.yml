@@ -4,7 +4,8 @@ name: Paquetes
 # entorno donde debe funcionar: el binario exige la glibc del sistema que lo compila, así que el
 # RPM se hace en Fedora y la AppImage en Ubuntu 22.04 (la distro más antigua que se soporta).
 # Se ejecuta a mano (Actions → Paquetes → Run workflow), al cambiar el empaquetado en un PR y al
-# subir una etiqueta v*. Los paquetes quedan como artefactos de la ejecución.
+# subir una etiqueta v*. Los paquetes quedan como artefactos de la ejecución. Con una etiqueta v*
+# se crea además la versión (release) en GitHub con los tres paquetes y sus sumas de verificación.
 on:
   workflow_dispatch:
   pull_request:
@@ -87,3 +88,39 @@ jobs:
         with:
           name: atalaya-windows-instalador
           path: dist/*.exe
+
+  publicar:
+    name: Publicar la versión
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [rpm, appimage, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: La etiqueta debe coincidir con la versión del código
+        run: |
+          v="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "La etiqueta $GITHUB_REF_NAME no coincide con la versión de Cargo.toml (v$v)" >&2
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Sumas de verificación
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Notas de la versión
+        run: scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > notas.md
+      - name: Crear la versión en GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Atalaya $GITHUB_REF_NAME" \
+            --notes-file notas.md \
+            --verify-tag

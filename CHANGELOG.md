@@ -1,8 +1,8 @@
 # Changelog
 
-Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versión 0.1.0 aún sin publicar.
+Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [0.1.0] — sin publicar
+## [0.1.0] — 2026-12-10
 ### Añadido
 - **Licencia GPL-3.0** (`LICENSE`); el RPM la declara en lugar de `Proprietary`.
 - **Métricas base** (CPU total y por núcleo, RAM e intercambio, disco, red) con un único hilo recolector, muestreo adaptativo y búferes circulares (Fase 2).
